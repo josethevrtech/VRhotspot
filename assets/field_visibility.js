@@ -88,6 +88,7 @@ window.UI_FIELD_VISIBILITY = {
     '/assets/devhub_device_identity.css',
     '/assets/devhub_connection_wizard.css',
     '/assets/devhub_app_details.css',
+    '/assets/devhub_capture.css',
   ];
   const scripts = [
     '/assets/devhub.js',
@@ -97,6 +98,7 @@ window.UI_FIELD_VISIBILITY = {
     '/assets/devhub_device_identity.js',
     '/assets/devhub_connection_wizard.js',
     '/assets/devhub_app_details.js',
+    '/assets/devhub_capture.js',
   ];
   for (const href of stylesheets) {
     const stylesheet = document.createElement('link');

@@ -107,6 +107,39 @@ upload APK bytes. Until that transport is available, it reports that deployment
 is unavailable in the companion and directs the user to the authenticated Web
 Portal; it does not expose a daemon path field.
 
+## App details and recent activity
+
+Selecting an installed app in the **Apps** view loads its version, version
+code, target SDK, installer, first-install and last-update times, total APK
+size, and requested, install-time, and runtime permissions. A search box
+filters the installed-app list. **Clear Data** and **Uninstall** ask for
+confirmation first.
+
+**Recent App Activity** lists install, uninstall, and clear-data results since
+the daemon started. The history is held in daemon memory (the latest 100
+entries), is shared by the Web Portal, desktop companion, and CLI, and stores
+APK file names only, never paths on the daemon host. Privacy Mode masks app
+names in this list and in confirmation prompts.
+
+## Screen capture
+
+The **Diagnostics** view can take a PNG screenshot of the headset display or
+record a 5–30 second MP4 clip. Captures download straight to the computer
+running the browser.
+
+- Screenshots use `adb exec-out screencap -p` and must be valid PNG data.
+- Recordings run `screenrecord` into one fixed scratch file under
+  `/data/local/tmp`, copy it back, and always delete it afterwards. Only one
+  recording runs at a time.
+- Screenshots are limited to 32 MB and recordings to 64 MB (8 Mbit/s).
+- Some headsets restrict screen capture of protected content or return a
+  black frame; VRhotspot reports a clear error when no usable image or video
+  comes back.
+- The desktop companion's local bridge carries at most about 1 MB per
+  response, which is smaller than most captures. In the companion, open the
+  Web Portal in a browser to download screenshots and recordings.
+- Privacy Mode hides the in-page screenshot preview.
+
 ## Typed API operations
 
 All routes require the same authentication as other `/v1` endpoints.
@@ -121,6 +154,8 @@ Read operations include:
 - `GET /v1/devbridge/adb/devices`
 - `GET /v1/devbridge/adb/packages`
 - `GET /v1/devbridge/adb/device-overview`
+- `GET /v1/devbridge/adb/package-details?serial=&package=`
+- `GET /v1/devbridge/adb/history[?serial=]`
 
 Typed, user-triggered operations include:
 
@@ -132,6 +167,8 @@ Typed, user-triggered operations include:
 - `POST /v1/devbridge/adb/clear-data`
 - `POST /v1/devbridge/adb/uninstall`
 - `POST /v1/devbridge/adb/disconnect`
+- `POST /v1/devbridge/adb/capture/screenshot` (returns `image/png`)
+- `POST /v1/devbridge/adb/capture/recording` with `duration_s` 1–30 (returns `video/mp4`)
 - `POST /v1/devbridge/tools/install`
 - `POST /v1/devbridge/tools/remove`
 
@@ -161,6 +198,18 @@ vr-hotspot devbridge adb-command --ip 192.168.68.23
 vr-hotspot devbridge logcat-command --ip 192.168.68.23
 vr-hotspot devbridge tools status
 ```
+
+The Developer Hub CLI covers the same app and capture operations:
+
+```sh
+vr-hotspot-adb app-info --serial 192.168.68.23:5555 --package com.example.app
+vr-hotspot-adb history --serial 192.168.68.23:5555
+vr-hotspot-adb screenshot --serial 192.168.68.23:5555
+vr-hotspot-adb record --serial 192.168.68.23:5555 --duration 15 --output clip.mp4
+```
+
+Captures are written to new mode-0600 files; existing files and symlinks are
+never overwritten.
 
 They share the daemon's typed models and authentication contract. Developer Hub
 does not replace Quest Link, SteamVR, ALVR, Virtual Desktop, or any VR runtime.

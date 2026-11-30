@@ -1,0 +1,37 @@
+.devhub-capture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.devhub-capture-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+#devhubCaptureStatus[data-state="error"] {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.devhub-capture-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.devhub-capture-preview[hidden] {
+  display: none;
+}
+
+/* A screenshot can show anything on the headset display. */
+.devhub-privacy-active .devhub-capture-preview {
+  display: none !important;
+}

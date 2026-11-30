@@ -23,6 +23,13 @@ from vr_hotspotd.devtools.adb_operations import (
 )
 from vr_hotspotd.devtools.apk_upload import APK_UPLOAD_PATH, handle_apk_upload
 from vr_hotspotd.devtools.app_details import APP_HISTORY
+from vr_hotspotd.devtools.capture import (
+    RESULT_BUSY,
+    RESULT_INVALID_MEDIA,
+    capture_failure,
+    record_screen,
+    take_screenshot,
+)
 from vr_hotspotd.devtools.device_overview import collect_device_overview
 from vr_hotspotd.devtools.platform_tools_manager import (
     RESULT_ARCHIVE_INVALID,
@@ -48,6 +55,12 @@ log = logging.getLogger("vr_hotspotd.devhub_api")
 
 DEVICE_OVERVIEW_PATH = "/v1/devbridge/adb/device-overview"
 WIRELESS_BOOTSTRAP_PATH = "/v1/devbridge/adb/enable-wireless"
+CAPTURE_SCREENSHOT_PATH = "/v1/devbridge/adb/capture/screenshot"
+CAPTURE_RECORDING_PATH = "/v1/devbridge/adb/capture/recording"
+_CAPTURE_OPERATIONS = {
+    CAPTURE_SCREENSHOT_PATH: "screenshot",
+    CAPTURE_RECORDING_PATH: "recording",
+}
 BROWSER_SESSION_PATH = "/v1/auth/browser-session"
 BROWSER_SESSION_LOGOUT_PATH = "/v1/auth/browser-session/logout"
 _BROWSER_SESSION_COOKIE = "vrhs_browser_session"
@@ -77,6 +90,8 @@ _DEVHUB_ASSET_TYPES = {
     "/assets/devhub_connection_wizard.js": "application/javascript; charset=utf-8",
     "/assets/devhub_app_details.css": "text/css; charset=utf-8",
     "/assets/devhub_app_details.js": "application/javascript; charset=utf-8",
+    "/assets/devhub_capture.css": "text/css; charset=utf-8",
+    "/assets/devhub_capture.js": "application/javascript; charset=utf-8",
 }
 
 _GET_OPERATIONS = {
@@ -110,6 +125,8 @@ _RESULT_HTTP_STATUS = {
     RESULT_TIMEOUT: 504,
     RESULT_OUTPUT_LIMIT: 502,
     RESULT_FAILED: 409,
+    RESULT_BUSY: 409,
+    RESULT_INVALID_MEDIA: 502,
 }
 
 _TOOLS_RESULT_HTTP_STATUS = {
@@ -266,6 +283,39 @@ class DevHubAPIHandler(APIHandler):
                 data=result,
                 warnings=list(warnings or []),
             ),
+        )
+
+    def _respond_capture(
+        self,
+        *,
+        cid: str,
+        operation: str,
+        request: Mapping[str, Any],
+        warnings: Optional[list[str]] = None,
+    ) -> None:
+        try:
+            if operation == "screenshot":
+                media = take_screenshot(request.get("serial"))
+            else:
+                media = record_screen(request.get("serial"), request.get("duration_s"))
+        except Exception as exc:  # mapped to a typed, non-sensitive envelope
+            result = capture_failure(operation, exc)
+            result_code = str(result["result_code"])
+            self._respond(
+                _RESULT_HTTP_STATUS.get(result_code, 500),
+                self._envelope(
+                    correlation_id=cid,
+                    result_code=result_code,
+                    data=result,
+                    warnings=list(warnings or []),
+                ),
+            )
+            return
+        self._respond_attachment(
+            200,
+            media.content,
+            content_type=media.content_type,
+            filename=media.filename,
         )
 
     def _respond_device_overview(self, *, cid: str, serial: Any) -> None:
@@ -432,11 +482,13 @@ class DevHubAPIHandler(APIHandler):
         tools_operation = _TOOLS_POST_OPERATIONS.get(path)
         is_apk_upload = path == APK_UPLOAD_PATH
         is_wireless_bootstrap = path == WIRELESS_BOOTSTRAP_PATH
+        capture_operation = _CAPTURE_OPERATIONS.get(path)
         if (
             operation is None
             and tools_operation is None
             and not is_apk_upload
             and not is_wireless_bootstrap
+            and capture_operation is None
         ):
             super().do_POST()
             return
@@ -455,6 +507,15 @@ class DevHubAPIHandler(APIHandler):
         body, warnings = self._read_json_body()
         if any(warning in _BODY_ERROR_WARNINGS for warning in warnings):
             self._respond_invalid_body(cid, warnings)
+            return
+
+        if capture_operation is not None:
+            self._respond_capture(
+                cid=cid,
+                operation=capture_operation,
+                request=body,
+                warnings=warnings,
+            )
             return
 
         if is_wireless_bootstrap:

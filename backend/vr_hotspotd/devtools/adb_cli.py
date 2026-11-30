@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import getpass
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -32,6 +34,10 @@ ADB_LAUNCH_PATH = "/v1/devbridge/adb/launch"
 ADB_STOP_PATH = "/v1/devbridge/adb/stop"
 ADB_CLEAR_DATA_PATH = "/v1/devbridge/adb/clear-data"
 ADB_UNINSTALL_PATH = "/v1/devbridge/adb/uninstall"
+CAPTURE_SCREENSHOT_PATH = "/v1/devbridge/adb/capture/screenshot"
+CAPTURE_RECORDING_PATH = "/v1/devbridge/adb/capture/recording"
+CAPTURE_MAX_BYTES = 64 * 1024 * 1024
+_CAPTURE_FILENAME_RE = re.compile(r'filename="(headset-[A-Za-z0-9-]+\.(?:png|mp4))"')
 ADB_DEFAULT_PORT = 5555
 _PAIRING_CODE_RE = re.compile(r"^[0-9]{6}$")
 _SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,255}$")
@@ -185,6 +191,122 @@ def _request_api_data(
             "value; refusing to print or export it."
         )
     return dict(report)
+
+
+def _request_api_capture(
+    api_url: str,
+    path: str,
+    *,
+    token: str,
+    timeout: float,
+    body: Mapping[str, Any],
+    expected_type: str,
+) -> tuple[bytes, str]:
+    """POST one capture request and return (media bytes, suggested filename)."""
+
+    endpoint = base_cli._validated_api_url(api_url) + path
+    token = base_cli._validated_token(token)
+    secrets = (token,) if token else ()
+    headers = {
+        "Accept": f"{expected_type}, application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "vr-hotspot-adb-cli",
+        "X-Correlation-Id": f"cli-devhub-capture-{uuid.uuid4()}",
+    }
+    if token:
+        headers["X-Api-Token"] = token
+    request_data = json.dumps(dict(body), separators=(",", ":")).encode("utf-8")
+
+    transport_exc: Optional[Exception] = None
+    raw = b""
+    status = 0
+    content_type = ""
+    disposition = ""
+    try:
+        request = Request(endpoint, data=request_data, headers=headers, method="POST")
+        with base_cli._open_preflight_request(request, timeout=timeout) as response:
+            status = int(getattr(response, "status", 200))
+            content_type = str(response.headers.get("Content-Type") or "")
+            disposition = str(response.headers.get("Content-Disposition") or "")
+            raw = response.read(CAPTURE_MAX_BYTES + 1)
+    except base_cli.CLIError as exc:
+        raise _sanitized_cli_error(exc, secrets) from None
+    except Exception as exc:
+        transport_exc = exc
+
+    if transport_exc is not None:
+        transport_error = base_cli._transport_cli_error(
+            transport_exc,
+            endpoint=endpoint,
+            token=token,
+        )
+        transport_exc = None
+        raise _sanitized_cli_error(transport_error, secrets) from None
+    if 300 <= status < 400:
+        raise _sanitized_cli_error(base_cli._redirect_error(status), secrets) from None
+    if status != 200:
+        error = base_cli._api_failure_cli_error(status, raw, token=token)
+        raise _sanitized_cli_error(error, secrets) from None
+    if len(raw) > CAPTURE_MAX_BYTES:
+        raise ADBCLIError("The capture exceeded the client size limit.")
+    if content_type.split(";")[0].strip().lower() != expected_type:
+        raise ADBCLIError("The VR Hotspot API did not return the expected capture type.")
+    match = _CAPTURE_FILENAME_RE.search(disposition)
+    extension = "png" if expected_type == "image/png" else "mp4"
+    filename = match.group(1) if match else f"headset-capture.{extension}"
+    return raw, filename
+
+
+def _write_new_capture_file(path: Path, content: bytes) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags, 0o600)
+    except OSError as exc:
+        if exc.errno in {errno.EEXIST, errno.ELOOP}:
+            raise ADBCLIError(
+                f"Output path already exists or is a symlink; refusing to overwrite it: {path}"
+            ) from None
+        raise ADBCLIError(f"Unable to write the capture to {path}: {exc.strerror}") from None
+    with os.fdopen(descriptor, "wb") as output_file:
+        output_file.write(content)
+
+
+def _run_capture(args: argparse.Namespace) -> int:
+    if args.operation == "screenshot":
+        path, body, expected_type = (
+            CAPTURE_SCREENSHOT_PATH,
+            {"serial": args.serial},
+            "image/png",
+        )
+    else:
+        path, body, expected_type = (
+            CAPTURE_RECORDING_PATH,
+            {"serial": args.serial, "duration_s": args.duration},
+            "video/mp4",
+        )
+    api_url, token = base_cli._resolve_client_settings(args)
+    content, filename = _request_api_capture(
+        api_url,
+        path,
+        token=token,
+        timeout=args.timeout,
+        body=body,
+        expected_type=expected_type,
+    )
+    output = Path(filename) if args.output in (None, "", "-") else Path(args.output)
+    _write_new_capture_file(output, content)
+    sys.stderr.write(f"Saved {len(content)} bytes to {output}\n")
+    return 0
+
+
+def _validated_duration_argument(value: str) -> int:
+    try:
+        duration = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number of seconds") from exc
+    if not 1 <= duration <= 30:
+        raise argparse.ArgumentTypeError("must be between 1 and 30 seconds")
+    return duration
 
 
 def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
@@ -395,6 +517,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="Keep application data and cache directories during uninstall.",
     )
 
+    screenshot_parser = commands.add_parser(
+        "screenshot",
+        help="Save a PNG screenshot of the headset display.",
+    )
+    _add_common_arguments(screenshot_parser)
+    _add_serial_argument(screenshot_parser)
+
+    record_parser = commands.add_parser(
+        "record",
+        help="Record the headset display to an MP4 file (1-30 seconds).",
+    )
+    _add_common_arguments(record_parser)
+    _add_serial_argument(record_parser)
+    record_parser.add_argument(
+        "--duration",
+        type=_validated_duration_argument,
+        default=10,
+        metavar="SECONDS",
+        help="Recording length in seconds (default: 10, maximum: 30).",
+    )
+    record_parser.set_defaults(timeout=120.0)
+    screenshot_parser.set_defaults(timeout=60.0)
+    for capture_parser in (screenshot_parser, record_parser):
+        capture_parser.epilog = (
+            "--output PATH saves the capture to a new mode-0600 file. Without it, the "
+            "capture is saved in the current directory under a timestamped name. "
+            "Existing files and symlinks are never overwritten."
+        )
+
     return parser
 
 
@@ -544,6 +695,8 @@ def _operation_request(
 
 
 def _run(args: argparse.Namespace) -> int:
+    if args.operation in ("screenshot", "record"):
+        return _run_capture(args)
     path, method, description, body, sensitive_values = _operation_request(args)
     api_url, token = base_cli._resolve_client_settings(args)
     result = _request_api_data(
