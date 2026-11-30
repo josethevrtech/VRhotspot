@@ -655,6 +655,63 @@ def test_auto_pair_skips_when_companion_not_installed(tmp_path):
     assert not stdin_file.exists()
 
 
+def test_auto_pair_opt_out_skips_pairing_and_tray(tmp_path):
+    result, args_file, stdin_file, _credential_file = run_auto_pair(
+        tmp_path,
+        pairing_body="        exit 0",
+        overrides="""
+        FLATPAK_COMPANION_AUTOPAIR=0
+        wait_for_daemon_health() { echo forbidden-health-poll; }
+        flatpak_companion_session_bus_available() { echo forbidden-bus-check; }
+        """,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "--no-companion-autopair" in result.stdout
+    assert "manual Web UI authentication steps" in result.stdout
+    assert "paired=0" in result.stdout
+    assert "tray=0" in result.stdout
+    assert "forbidden-" not in result.stdout
+    assert "deterministic-test-pairing-token" not in result.stdout + result.stderr
+    assert args_file.read_text(encoding="utf-8") == ""
+    assert not stdin_file.exists()
+
+
+def test_main_no_companion_autopair_flag_disables_auto_pair_and_keeps_token_fallback():
+    result = run_bash(
+        f"""
+        source {shlex.quote(str(INSTALLER))}
+        check_root() {{ :; }}
+        cleanup_previous_install() {{ :; }}
+        detect_os() {{
+            OS_ID=ubuntu
+            OS_ID_LIKE=
+            OS_NAME=Ubuntu
+            PKG_MANAGER=apt
+        }}
+        install_dependencies() {{ :; }}
+        get_source_files() {{ TEMP_INSTALL_DIR="$PWD"; }}
+        rm() {{ :; }}
+        validate_endeavouros_runtime_dependencies() {{ :; }}
+        configure_install() {{ configure_flatpak_companion_install; }}
+        install_daemon() {{ :; }}
+        install_flatpak_companion_if_requested() {{
+            FLATPAK_COMPANION_INSTALLED=1
+            FLATPAK_COMPANION_USER="$(id -un)"
+            FLATPAK_COMPANION_UID="$(id -u)"
+        }}
+        wait_for_daemon_health() {{ echo forbidden-health-poll; }}
+        show_completion() {{ echo "completion paired=$FLATPAK_COMPANION_PAIRED"; }}
+        main --non-interactive --install-flatpak-companion --no-companion-autopair --no-clear
+        """
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Skipping Flatpak companion auto-pairing (--no-companion-autopair)" in result.stdout
+    assert "completion paired=0" in result.stdout
+    assert "forbidden-" not in result.stdout
+
+
 def test_auto_pair_daemon_health_timeout_falls_back(tmp_path):
     result, args_file, stdin_file, _credential_file = run_auto_pair(
         tmp_path,
@@ -831,6 +888,7 @@ def test_no_installer_token_cli_argument_and_companion_flag_is_documented():
     assert result.returncode == 0, result.stderr
     assert "--install-flatpak-companion" in result.stdout
     assert "--flatpak-companion-only" in result.stdout
+    assert "--no-companion-autopair" in result.stdout
     assert "--token" not in result.stdout
     assert "--api-token" not in result.stdout
 
