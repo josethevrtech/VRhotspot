@@ -80,7 +80,12 @@ Then:
 The installer can also set up an optional desktop tray app (Flatpak) for
 starting, stopping, and monitoring the hotspot without opening a browser. The
 guided installer asks whether to install it (default: No), and pairs it with
-the daemon automatically when you say Yes.
+the daemon automatically when you say Yes. The token is handed over through
+stdin only and stored in your desktop wallet, so no copy/paste is needed on
+that desktop. If pairing cannot finish (no desktop session, locked wallet,
+daemon not ready), the installer prints the usual Web UI URL and token steps
+instead. Add `--no-companion-autopair` to install the companion without
+pairing it.
 
 See [Flatpak desktop companion](docs/flatpak-companion.md) for requirements,
 pairing details, tray behavior, and how authentication is stored.

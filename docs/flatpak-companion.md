@@ -119,6 +119,12 @@ unavailable, the daemon does not become healthy, pairing is rejected, or the
 tray cannot be launched, the installer falls back to the existing manual Web
 UI URL and token instructions unchanged.
 
+Pass `--no-companion-autopair` to install the companion without pairing it.
+This is useful for scripted installs or when nobody is signed in to the
+desktop. The installer then skips the health poll, the pairing call, and the
+tray launch, and prints the manual Web UI URL and token instructions. Pair later
+from the companion's Authentication dialog.
+
 ## Tray and window behavior
 
 The desktop launcher starts the companion in tray mode. Its only graphical UI

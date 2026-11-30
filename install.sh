@@ -393,6 +393,9 @@ Options:
                       Build and install the prototype Flatpak companion for the invoking user
   --flatpak-companion-only
                       Install/repair only the desktop app; leave the daemon and hotspot settings alone
+  --no-companion-autopair
+                      Install the companion but do not pair it automatically; print the manual
+                      Web UI token steps instead (for scripted installs)
   --check-os          Detect OS and print dependency plan only
   --no-clear          Do not clear the terminal before output
   -h, --help          Show this help
@@ -840,6 +843,11 @@ pair_flatpak_companion_if_installed() {
         return 0
     fi
     if [ -z "${FLATPAK_COMPANION_UID:-}" ] || [ -z "${FLATPAK_COMPANION_USER:-}" ]; then
+        return 0
+    fi
+    if [ "${FLATPAK_COMPANION_AUTOPAIR:-1}" -eq 0 ]; then
+        print_info "Skipping Flatpak companion auto-pairing (--no-companion-autopair)."
+        print_info "Use the manual Web UI authentication steps shown below, or pair from the companion's Authentication dialog."
         return 0
     fi
     if [ -z "${API_TOKEN:-}" ]; then
@@ -1613,6 +1621,7 @@ main() {
     REQUESTED_INTERACTIVE_MODE="auto"
     FLATPAK_COMPANION_OPT_IN=0
     FLATPAK_COMPANION_ONLY=0
+    FLATPAK_COMPANION_AUTOPAIR=1
     INSTALL_FLATPAK_COMPANION="n"
     FLATPAK_COMPANION_INSTALLED=0
     FLATPAK_COMPANION_PAIRED=0
@@ -1635,6 +1644,9 @@ main() {
             --flatpak-companion-only)
                 FLATPAK_COMPANION_ONLY=1
                 FLATPAK_COMPANION_OPT_IN=1
+                ;;
+            --no-companion-autopair)
+                FLATPAK_COMPANION_AUTOPAIR=0
                 ;;
             --check-os)
                 CHECK_ONLY=1

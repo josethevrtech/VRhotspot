@@ -41,6 +41,14 @@ Suggested entry points:
   unsupported.
 - A future install-complete link that opens the web UI directly into setup.
 
+When the guided installer also installs the Flatpak desktop companion, it
+pairs the companion automatically: the token reaches the companion through
+stdin and is stored in the desktop wallet, so the companion's Web Portal opens
+already authenticated and the wizard is the first screen there. If automatic
+pairing is skipped (`--no-companion-autopair`) or fails, the installer prints
+the manual Web UI URL and token, and the login splash comes first as usual. See
+[Flatpak desktop companion](flatpak-companion.md#automatic-pairing-during-install).
+
 If the API token is invalid or expired, the existing login splash remains the
 correct first screen. The wizard should not duplicate authentication UI beyond
 handling an auth failure while it is already running.

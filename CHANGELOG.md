@@ -9,6 +9,16 @@ additional features are planned for this release line. Remaining changes should
 be limited to release-blocking fixes found during clean-install and distro
 validation.
 
+### Installer
+
+- The guided installer pairs the Flatpak desktop companion automatically after
+  installing it. It pipes the daemon token through stdin only into
+  `--pair-token-stdin --save`, stores it in the desktop wallet, and launches the
+  tray. If pairing fails, it falls back to the manual Web UI URL and token
+  instructions.
+- Add `--no-companion-autopair` to install the companion without automatic
+  pairing.
+
 ## v1.1.0-rc4 - Developer Hub
 
 This is the release where VRhotspot stops being just a dedicated hotspot and
