@@ -542,6 +542,36 @@ def execute_adb_operation(
             from vr_hotspotd.devtools.app_details import app_history_result
 
             return app_history_result(payload.get("serial"))
+        # --- Developer Hub logcat (phase 4) ---
+        if operation in ("logcat", "logcat_crashes", "logcat_clear"):
+            from vr_hotspotd.devtools import logcat as logcat_ops
+
+            if operation == "logcat":
+                return logcat_ops.logcat_snapshot(
+                    payload.get("serial"),
+                    lines=payload.get("lines"),
+                    level=payload.get("level"),
+                    package=payload.get("package"),
+                    pid=payload.get("pid"),
+                    since=payload.get("since"),
+                    text=payload.get("text"),
+                    tools_status=tools_status,
+                    runner=runner,
+                )
+            if operation == "logcat_crashes":
+                return logcat_ops.logcat_crashes(
+                    payload.get("serial"),
+                    lines=payload.get("lines"),
+                    tools_status=tools_status,
+                    runner=runner,
+                )
+            return logcat_ops.logcat_clear(
+                payload.get("serial"),
+                confirm=payload.get("confirm"),
+                tools_status=tools_status,
+                runner=runner,
+            )
+        # --- end Developer Hub logcat ---
         raise ADBOperationError(f"unsupported ADB operation: {operation}")
     except subprocess.TimeoutExpired:
         return {

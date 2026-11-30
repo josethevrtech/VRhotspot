@@ -38,6 +38,11 @@ CAPTURE_SCREENSHOT_PATH = "/v1/devbridge/adb/capture/screenshot"
 CAPTURE_RECORDING_PATH = "/v1/devbridge/adb/capture/recording"
 CAPTURE_MAX_BYTES = 64 * 1024 * 1024
 _CAPTURE_FILENAME_RE = re.compile(r'filename="(headset-[A-Za-z0-9-]+\.(?:png|mp4))"')
+ADB_LOGCAT_PATH = "/v1/devbridge/adb/logcat"
+ADB_LOGCAT_CRASHES_PATH = "/v1/devbridge/adb/logcat/crashes"
+ADB_LOGCAT_CLEAR_PATH = "/v1/devbridge/adb/logcat/clear"
+_LOGCAT_MAX_LINES = 1000
+_LOGCAT_SINCE_RE = re.compile(r"^[0-9]{1,12}\.[0-9]{3}$")
 ADB_DEFAULT_PORT = 5555
 _PAIRING_CODE_RE = re.compile(r"^[0-9]{6}$")
 _SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,255}$")
@@ -84,6 +89,32 @@ def _validated_apk_path_argument(value: str) -> str:
     if not path.is_absolute() or path.suffix.lower() != ".apk":
         raise argparse.ArgumentTypeError("must be an absolute path ending in .apk")
     return str(path)
+
+
+def _validated_logcat_lines_argument(value: str) -> int:
+    try:
+        lines = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"must be an integer between 1 and {_LOGCAT_MAX_LINES}"
+        ) from exc
+    if not 1 <= lines <= _LOGCAT_MAX_LINES:
+        raise argparse.ArgumentTypeError(f"must be an integer between 1 and {_LOGCAT_MAX_LINES}")
+    return lines
+
+
+def _validated_logcat_since_argument(value: str) -> str:
+    if not _LOGCAT_SINCE_RE.fullmatch(value or ""):
+        raise argparse.ArgumentTypeError(
+            "must be an epoch timestamp such as 1764538000.123 (a previous result's cursor)"
+        )
+    return value
+
+
+def _validated_pid_argument(value: str) -> int:
+    if not (value or "").isdigit() or int(value) <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return int(value)
 
 
 def _read_pairing_code() -> str:
@@ -545,6 +576,77 @@ def build_parser() -> argparse.ArgumentParser:
             "capture is saved in the current directory under a timestamped name. "
             "Existing files and symlinks are never overwritten."
         )
+    # --- Developer Hub logcat (phase 4) ---
+    logcat_parser = commands.add_parser(
+        "logcat",
+        help="Print one bounded logcat snapshot from a headset (no streaming).",
+    )
+    _add_common_arguments(logcat_parser)
+    _add_serial_argument(logcat_parser)
+    logcat_parser.add_argument(
+        "--lines",
+        type=_validated_logcat_lines_argument,
+        default=None,
+        metavar="N",
+        help=f"Most recent entries to return (1-{_LOGCAT_MAX_LINES}, default 500).",
+    )
+    logcat_parser.add_argument(
+        "--level",
+        choices=("V", "D", "I", "W", "E", "F"),
+        default="V",
+        help="Minimum priority to include (default: V).",
+    )
+    logcat_target = logcat_parser.add_mutually_exclusive_group()
+    logcat_target.add_argument(
+        "--package",
+        type=_validated_package_argument,
+        metavar="PACKAGE",
+        help="Only entries from this running application's process.",
+    )
+    logcat_target.add_argument(
+        "--pid",
+        type=_validated_pid_argument,
+        metavar="PID",
+        help="Only entries from this process ID.",
+    )
+    logcat_parser.add_argument(
+        "--since",
+        type=_validated_logcat_since_argument,
+        metavar="CURSOR",
+        help="Only entries at or after this cursor from a previous snapshot.",
+    )
+    logcat_parser.add_argument(
+        "--grep",
+        metavar="TEXT",
+        help="Case-insensitive text filter on tag and message, applied by the daemon.",
+    )
+
+    crashes_parser = commands.add_parser(
+        "logcat-crashes",
+        help="Show the crash buffer and recent ANR records from a headset.",
+    )
+    _add_common_arguments(crashes_parser)
+    _add_serial_argument(crashes_parser)
+    crashes_parser.add_argument(
+        "--lines",
+        type=_validated_logcat_lines_argument,
+        default=None,
+        metavar="N",
+        help="Most recent crash entries to return (default 200).",
+    )
+
+    clear_logs_parser = commands.add_parser(
+        "logcat-clear",
+        help="Clear the headset's log buffers. Requires --yes.",
+    )
+    _add_common_arguments(clear_logs_parser)
+    _add_serial_argument(clear_logs_parser)
+    clear_logs_parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm clearing the device log buffers.",
+    )
+    # --- end Developer Hub logcat ---
 
     return parser
 
@@ -691,6 +793,42 @@ def _operation_request(
             },
             (),
         )
+    # --- Developer Hub logcat (phase 4) ---
+    if operation == "logcat":
+        body: Dict[str, Any] = {"serial": args.serial, "level": args.level}
+        if args.lines is not None:
+            body["lines"] = args.lines
+        if args.package:
+            body["package"] = args.package
+        if args.pid is not None:
+            body["pid"] = args.pid
+        if args.since:
+            body["since"] = args.since
+        if args.grep:
+            body["text"] = args.grep
+        return ADB_LOGCAT_PATH, "POST", "a logcat snapshot", body, ()
+    if operation == "logcat-crashes":
+        query_values: Dict[str, Any] = {"serial": args.serial}
+        if args.lines is not None:
+            query_values["lines"] = args.lines
+        return (
+            ADB_LOGCAT_CRASHES_PATH + "?" + urlencode(query_values),
+            "GET",
+            "a crash and ANR log result",
+            None,
+            (),
+        )
+    if operation == "logcat-clear":
+        if not args.yes:
+            raise ADBCLIError("logcat-clear permanently clears the headset log buffers; pass --yes to confirm.")
+        return (
+            ADB_LOGCAT_CLEAR_PATH,
+            "POST",
+            "a logcat clear result",
+            {"serial": args.serial, "confirm": True},
+            (),
+        )
+    # --- end Developer Hub logcat ---
     raise ADBCLIError(f"unknown Developer Hub operation: {operation}")
 
 

@@ -75,7 +75,8 @@ jobs:
             tests/js/streaming_capture_ui.test.mjs \
             tests/js/devhub_workspace_views.test.mjs \
             tests/js/devhub_app_details.test.mjs \
-            tests/js/devhub_capture.test.mjs
+            tests/js/devhub_capture.test.mjs \
+            tests/js/devhub_logcat.test.mjs
 
   install-matrix-check:
     runs-on: ubuntu-latest

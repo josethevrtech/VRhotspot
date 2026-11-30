@@ -1,0 +1,105 @@
+.devhub-logcat-card {
+  grid-column: 1 / -1;
+}
+
+.devhub-logcat-body {
+  display: grid;
+  gap: 12px;
+}
+
+.devhub-logcat-filters {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.6fr) minmax(160px, 1.2fr) minmax(160px, 1.2fr) minmax(90px, 0.5fr);
+  gap: 10px;
+}
+
+.devhub-logcat-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.devhub-logcat-field input,
+.devhub-logcat-field select {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.devhub-logcat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.devhub-logcat-actions .btn.danger {
+  margin-left: auto;
+}
+
+.devhub-logcat-status {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.devhub-logcat-empty {
+  padding: 24px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.devhub-logcat-empty[hidden] {
+  display: none !important;
+}
+
+.devhub-logcat-output {
+  height: 420px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.devhub-logcat-output:empty {
+  display: none;
+}
+
+.devhub-logcat-line.level-V,
+.devhub-logcat-line.level-D {
+  color: var(--text-muted);
+}
+
+.devhub-logcat-line.level-W {
+  color: var(--warning);
+}
+
+.devhub-logcat-line.level-E,
+.devhub-logcat-line.level-F,
+.devhub-logcat-line.level-A {
+  color: var(--danger);
+}
+
+@media (max-width: 720px) {
+  .devhub-logcat-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .devhub-logcat-actions .btn.danger {
+    margin-left: 0;
+  }
+}
