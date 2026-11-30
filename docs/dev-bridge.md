@@ -158,6 +158,25 @@ marks the gap.
 - Log contents are returned to the caller only and are never written to the
   daemon's journal.
 
+## Headset files
+
+The **Files** view browses the headset's shared storage (`/sdcard`), the area
+Android exposes to developers over ADB. Shortcuts open Downloads, the Quest
+capture folder (`/sdcard/Oculus`), and app data (`/sdcard/Android/data`).
+
+- **Download** saves a file to the computer running the browser (up to 256 MB).
+- **Upload File Here** streams a file (up to 4 GB) into the open folder. If a
+  file with the same name exists, Developer Hub asks before replacing it; a
+  folder is never replaced.
+- There is no delete, rename, or arbitrary path entry, and nothing outside
+  `/sdcard` can be reached. Paths are normalized, `..` is rejected, and paths
+  with quotes, backslashes, or control characters are refused.
+- Uploads are staged in a private daemon directory and always removed after
+  the push.
+- Privacy Mode masks file names in the list.
+- In the desktop companion, uploads and downloads larger than about 1 MB need
+  the Web Portal in a browser; browsing works in both.
+
 ## Typed API operations
 
 All routes require the same authentication as other `/v1` endpoints.
@@ -190,6 +209,9 @@ Typed, user-triggered operations include:
 - `POST /v1/devbridge/adb/capture/screenshot` (returns `image/png`)
 - `POST /v1/devbridge/adb/capture/recording` with `duration_s` 1–30 (returns `video/mp4`)
 - `POST /v1/devbridge/adb/logcat/clear` (requires `"confirm": true`)
+- `POST /v1/devbridge/adb/files/list` with `serial` and `path` (POST keeps paths out of request logs)
+- `POST /v1/devbridge/adb/files/download` with `serial` and `path` (returns the file)
+- `POST /v1/devbridge/adb/files/upload` (raw body; `X-VRhotspot-Serial`, `X-VRhotspot-Dir`, `X-VRhotspot-File-Name`, optional `X-VRhotspot-Overwrite`)
 - `POST /v1/devbridge/tools/install`
 - `POST /v1/devbridge/tools/remove`
 
@@ -231,9 +253,12 @@ vr-hotspot-adb logcat --serial 192.168.68.23:5555 --level W --package com.exampl
 vr-hotspot-adb logcat --serial 192.168.68.23:5555 --since 1764538001.500
 vr-hotspot-adb logcat-crashes --serial 192.168.68.23:5555
 vr-hotspot-adb logcat-clear --serial 192.168.68.23:5555 --yes
+vr-hotspot-adb files list --serial 192.168.68.23:5555 --path /sdcard/Download
+vr-hotspot-adb files pull --serial 192.168.68.23:5555 --path /sdcard/Download/log.txt
+vr-hotspot-adb files push --serial 192.168.68.23:5555 --dir /sdcard/Download --file ./config.json
 ```
 
-Captures are written to new mode-0600 files; existing files and symlinks are
+Captures and pulled files are written to new mode-0600 files; existing files and symlinks are
 never overwritten.
 
 They share the daemon's typed models and authentication contract. Developer Hub
