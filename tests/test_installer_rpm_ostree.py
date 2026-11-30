@@ -32,7 +32,8 @@ def test_rpm_ostree_already_requested_detector_requires_expected_terms():
     positive = run_bash(
         f"""
         source {INSTALLER}
-        if _rpm_ostree_already_requested_output 'error: Package/capability python3 is already requested by rpm-ostree'; then
+        if _rpm_ostree_already_requested_output "notice: auto-inferring -y/--assumeyes when not run interactively
+error: Package/capability 'hostapd' is already requested"; then
           echo matched
         else
           echo missed
@@ -43,7 +44,7 @@ def test_rpm_ostree_already_requested_detector_requires_expected_terms():
     negative = run_bash(
         f"""
         source {INSTALLER}
-        if _rpm_ostree_already_requested_output 'error: Package/capability python3 is already requested'; then
+        if _rpm_ostree_already_requested_output 'error: Package/capability python3 not found'; then
           echo matched
         else
           echo missed
@@ -62,7 +63,7 @@ def test_rpm_ostree_install_wrapper_reports_reboot_guidance(tmp_path):
     make_executable(
         fake_rpm_ostree,
         "#!/usr/bin/env bash\n"
-        "echo 'error: Package/capability iw is already requested by rpm-ostree' >&2\n"
+        "echo \"error: Package/capability 'iw' is already requested\" >&2\n"
         "exit 1\n",
     )
 
@@ -86,7 +87,7 @@ def test_rpm_ostree_install_wrapper_reports_reboot_guidance(tmp_path):
         "rpm-ostree reports that this package is already requested. "
         "Reboot your system, then rerun the VR Hotspot installer."
     ) in result.stdout
-    assert "Package/capability iw is already requested" in result.stderr
+    assert "Package/capability 'iw' is already requested" in result.stderr
 
 
 def test_bazzite_dependency_plan_uses_bundled_network_stack():

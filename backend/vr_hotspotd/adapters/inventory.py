@@ -384,6 +384,8 @@ def inventory_from_host_facts_snapshot(
         }
         item.update(usb_id=facts.usb_id, display_name=facts.display_name,
                     automatic_radio=recommend(phys_by_name[phy].non_dfs_ap_options) if phy_facts_available else None)
+        if phy_facts_available and any(freq.band == "6ghz" for freq in phys_by_name[phy].frequencies):
+            item["has_6ghz_frequencies"] = True
         enriched.append(item)
 
         if supports_ap is True:

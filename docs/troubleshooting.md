@@ -139,6 +139,34 @@ iw dev
 iw dev x0wlan1 station dump
 ```
 
+## A Wi-Fi 6E adapter cannot start a 6 GHz hotspot
+
+If VR Hotspot reports `selected_adapter_not_6ghz_capable`, check what Linux
+reports for the selected adapter. Wi-Fi 6E client support and 6 GHz access
+point support are separate capabilities. The driver must expose HE AP support
+in the 6 GHz band, and the kernel must allow the adapter to initiate
+transmission on a channel in that band.
+
+```bash
+uname -r
+iw dev
+iw reg get
+iw phy phy0 info
+```
+
+Use `iw dev` to find the physical radio for the selected adapter. Replace
+`phy0` with that radio's name. In its 6 GHz band, check for AP support under
+the HE interface types and inspect the channel flags. A channel marked
+`disabled` or `no IR` cannot be used to start an access point. Setting the
+correct country in VR Hotspot helps apply the intended regulatory domain, but
+the driver or firmware can impose additional limits.
+
+If 6 GHz AP support is missing or all channels are blocked, use 5 GHz if the
+adapter supports it. Include the command output, adapter model and USB or PCI
+ID, distro, and a sanitized support bundle when reporting the issue. See
+[Wi-Fi adapter compatibility](wifi-adapters.md) for the capabilities VR Hotspot
+checks.
+
 ## Filing a bug
 
 **When filing a bug, please include:**

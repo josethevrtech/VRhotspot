@@ -304,6 +304,8 @@ def _six_ghz_state(
         return SIX_GHZ_BLOCKED_DRIVER
     if regdom["status"] in ("global_or_unknown", "no_ir_blocked"):
         return SIX_GHZ_BLOCKED_REGDOMAIN
+    if not supports_6ghz:
+        return SIX_GHZ_BLOCKED_DRIVER
     hostapd_6ghz = adapter.get("hostapd_6ghz_capable")
     if hostapd_6ghz is False:
         return SIX_GHZ_BLOCKED_HOSTAPD

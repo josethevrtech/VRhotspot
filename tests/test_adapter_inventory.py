@@ -4,6 +4,7 @@ import pytest
 
 from vr_hotspotd import host_facts
 import vr_hotspotd.adapters.inventory as inventory
+from vr_hotspotd.adapters.readiness import build_readiness_model
 from tests.host_facts_snapshot_factory import make_host_facts_snapshot
 
 
@@ -228,6 +229,19 @@ def test_snapshot_inventory_matches_known_good_legacy_output(monkeypatch):
     snapshot_backed = inventory.get_adapters(host_facts_snapshot=snapshot)
 
     assert snapshot_backed == legacy
+
+
+def test_snapshot_distinguishes_disabled_6ghz_channels_from_absent_channels():
+    snapshot = make_host_facts_snapshot()
+    assert build_readiness_model(host_facts_snapshot=snapshot)["adapters"][0]["six_ghz_state"] == "not_supported"
+
+    phy = snapshot.iw_phys[0]
+    disabled_channel = host_facts.FrequencyFacts(
+        frequency_mhz=5955, channel=1, band="6ghz", disabled=True, no_ir=False, dfs=False,
+    )
+    snapshot = replace(snapshot, iw_phys=(replace(phy, frequencies=(*phy.frequencies, disabled_channel)),))
+    adapter = build_readiness_model(host_facts_snapshot=snapshot)["adapters"][0]
+    assert adapter["six_ghz_state"] == "blocked_by_driver"
 
 
 def test_partial_phy_failure_keeps_adapter_but_capabilities_unknown():
