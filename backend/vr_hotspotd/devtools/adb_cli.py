@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import sys
 from typing import Any, Dict, Mapping, Optional, Sequence
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request
 import uuid
 
@@ -37,6 +37,10 @@ ADB_UNINSTALL_PATH = "/v1/devbridge/adb/uninstall"
 CAPTURE_SCREENSHOT_PATH = "/v1/devbridge/adb/capture/screenshot"
 CAPTURE_RECORDING_PATH = "/v1/devbridge/adb/capture/recording"
 CAPTURE_MAX_BYTES = 64 * 1024 * 1024
+FILES_LIST_PATH = "/v1/devbridge/adb/files/list"
+FILES_DOWNLOAD_PATH = "/v1/devbridge/adb/files/download"
+FILES_UPLOAD_PATH = "/v1/devbridge/adb/files/upload"
+FILES_DOWNLOAD_MAX_BYTES = 256 * 1024 * 1024
 _CAPTURE_FILENAME_RE = re.compile(r'filename="(headset-[A-Za-z0-9-]+\.(?:png|mp4))"')
 ADB_LOGCAT_PATH = "/v1/devbridge/adb/logcat"
 ADB_LOGCAT_CRASHES_PATH = "/v1/devbridge/adb/logcat/crashes"
@@ -157,6 +161,8 @@ def _request_api_data(
     payload_description: str,
     body: Optional[Mapping[str, Any]] = None,
     sensitive_values: Sequence[str] = (),
+    raw_body: Any = None,
+    raw_headers: Optional[Mapping[str, str]] = None,
 ) -> Dict[str, Any]:
     endpoint = base_cli._validated_api_url(api_url) + path
     token = base_cli._validated_token(token)
@@ -170,6 +176,9 @@ def _request_api_data(
     if body is not None:
         request_data = json.dumps(dict(body), separators=(",", ":")).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    elif raw_body is not None:
+        request_data = raw_body
+        headers.update(dict(raw_headers or {}))
     if token:
         headers["X-Api-Token"] = token
 
@@ -232,8 +241,10 @@ def _request_api_capture(
     timeout: float,
     body: Mapping[str, Any],
     expected_type: str,
+    max_bytes: int = CAPTURE_MAX_BYTES,
+    fallback_name: Optional[str] = None,
 ) -> tuple[bytes, str]:
-    """POST one capture request and return (media bytes, suggested filename)."""
+    """POST one binary request and return (bytes, suggested filename)."""
 
     endpoint = base_cli._validated_api_url(api_url) + path
     token = base_cli._validated_token(token)
@@ -259,7 +270,7 @@ def _request_api_capture(
             status = int(getattr(response, "status", 200))
             content_type = str(response.headers.get("Content-Type") or "")
             disposition = str(response.headers.get("Content-Disposition") or "")
-            raw = response.read(CAPTURE_MAX_BYTES + 1)
+            raw = response.read(max_bytes + 1)
     except base_cli.CLIError as exc:
         raise _sanitized_cli_error(exc, secrets) from None
     except Exception as exc:
@@ -278,10 +289,12 @@ def _request_api_capture(
     if status != 200:
         error = base_cli._api_failure_cli_error(status, raw, token=token)
         raise _sanitized_cli_error(error, secrets) from None
-    if len(raw) > CAPTURE_MAX_BYTES:
-        raise ADBCLIError("The capture exceeded the client size limit.")
+    if len(raw) > max_bytes:
+        raise ADBCLIError("The download exceeded the client size limit.")
     if content_type.split(";")[0].strip().lower() != expected_type:
         raise ADBCLIError("The VR Hotspot API did not return the expected capture type.")
+    if fallback_name is not None:
+        return raw, fallback_name
     match = _CAPTURE_FILENAME_RE.search(disposition)
     extension = "png" if expected_type == "image/png" else "mp4"
     filename = match.group(1) if match else f"headset-capture.{extension}"
@@ -328,6 +341,73 @@ def _run_capture(args: argparse.Namespace) -> int:
     _write_new_capture_file(output, content)
     sys.stderr.write(f"Saved {len(content)} bytes to {output}\n")
     return 0
+
+
+def _validated_device_path_argument(value: str) -> str:
+    if (
+        not value
+        or len(value) > 1024
+        or not (value == "/sdcard" or value.startswith("/sdcard/"))
+        or "'" in value
+        or any(ord(char) < 32 for char in value)
+    ):
+        raise argparse.ArgumentTypeError("must be a path under /sdcard")
+    return value
+
+
+def _run_files_pull(args: argparse.Namespace) -> int:
+    api_url, token = base_cli._resolve_client_settings(args)
+    remote_name = Path(args.path).name or "headset-file"
+    content, filename = _request_api_capture(
+        api_url,
+        FILES_DOWNLOAD_PATH,
+        token=token,
+        timeout=args.timeout,
+        body={"serial": args.serial, "path": args.path},
+        expected_type="application/octet-stream",
+        max_bytes=FILES_DOWNLOAD_MAX_BYTES,
+        fallback_name=remote_name,
+    )
+    output = Path(filename) if args.output in (None, "", "-") else Path(args.output)
+    _write_new_capture_file(output, content)
+    sys.stderr.write(f"Saved {len(content)} bytes to {output}\n")
+    return 0
+
+
+def _run_files_push(args: argparse.Namespace) -> int:
+    local = Path(args.file)
+    try:
+        size = local.stat().st_size
+        handle = local.open("rb")
+    except OSError as exc:
+        raise ADBCLIError(f"Unable to read {local}: {exc.strerror}") from None
+    name = args.name or local.name
+    api_url, token = base_cli._resolve_client_settings(args)
+    with handle:
+        result = _request_api_data(
+            api_url,
+            FILES_UPLOAD_PATH,
+            method="POST",
+            token=token,
+            timeout=args.timeout,
+            correlation_prefix="cli-devhub-files-push",
+            payload_description="a file upload result",
+            raw_body=handle,
+            raw_headers={
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(size),
+                "X-VRhotspot-Serial": args.serial,
+                "X-VRhotspot-Dir": quote(args.dir, safe=""),
+                "X-VRhotspot-File-Name": quote(name, safe=""),
+                "X-VRhotspot-Overwrite": "1" if args.overwrite else "0",
+            },
+        )
+    return base_cli._emit_json_result(
+        args,
+        result,
+        token=token,
+        description="a file upload result",
+    )
 
 
 def _validated_duration_argument(value: str) -> int:
@@ -548,6 +628,54 @@ def build_parser() -> argparse.ArgumentParser:
         help="Keep application data and cache directories during uninstall.",
     )
 
+    files_parser = commands.add_parser(
+        "files",
+        help="Browse and transfer files in the headset's shared storage (/sdcard).",
+    )
+    files_commands = files_parser.add_subparsers(dest="files_operation", required=True)
+    files_list_parser = files_commands.add_parser("list", help="List one /sdcard folder.")
+    _add_common_arguments(files_list_parser)
+    _add_serial_argument(files_list_parser)
+    files_list_parser.add_argument(
+        "--path",
+        type=_validated_device_path_argument,
+        default="/sdcard",
+        help="Folder to list (default: /sdcard).",
+    )
+    files_pull_parser = files_commands.add_parser(
+        "pull",
+        help="Download one file to a new local file (at most 256 MB).",
+    )
+    _add_common_arguments(files_pull_parser)
+    _add_serial_argument(files_pull_parser)
+    files_pull_parser.add_argument(
+        "--path",
+        required=True,
+        type=_validated_device_path_argument,
+        help="File to download, for example /sdcard/Download/log.txt.",
+    )
+    files_pull_parser.set_defaults(timeout=300.0)
+    files_push_parser = files_commands.add_parser(
+        "push",
+        help="Upload one local file into an /sdcard folder.",
+    )
+    _add_common_arguments(files_push_parser)
+    _add_serial_argument(files_push_parser)
+    files_push_parser.add_argument(
+        "--dir",
+        required=True,
+        type=_validated_device_path_argument,
+        help="Destination folder, for example /sdcard/Download.",
+    )
+    files_push_parser.add_argument("--file", required=True, help="Local file to upload.")
+    files_push_parser.add_argument("--name", help="Name on the headset (default: the local name).")
+    files_push_parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace an existing file with the same name.",
+    )
+    files_push_parser.set_defaults(timeout=900.0)
+
     screenshot_parser = commands.add_parser(
         "screenshot",
         help="Save a PNG screenshot of the headset display.",
@@ -730,6 +858,16 @@ def _operation_request(
             None,
             (),
         )
+    if operation == "files":
+        if args.files_operation != "list":
+            raise ADBCLIError(f"unknown files operation: {args.files_operation}")
+        return (
+            FILES_LIST_PATH,
+            "POST",
+            "a folder listing",
+            {"serial": args.serial, "path": args.path},
+            (),
+        )
     if operation == "app-info":
         query = urlencode({"serial": args.serial, "package": args.package})
         return (
@@ -835,6 +973,10 @@ def _operation_request(
 def _run(args: argparse.Namespace) -> int:
     if args.operation in ("screenshot", "record"):
         return _run_capture(args)
+    if args.operation == "files" and args.files_operation == "pull":
+        return _run_files_pull(args)
+    if args.operation == "files" and args.files_operation == "push":
+        return _run_files_push(args)
     path, method, description, body, sensitive_values = _operation_request(args)
     api_url, token = base_cli._resolve_client_settings(args)
     result = _request_api_data(

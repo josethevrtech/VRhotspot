@@ -538,6 +538,15 @@ def execute_adb_operation(
                 tools_status=tools_status,
                 runner=runner,
             )
+        if operation == "files_list":
+            from vr_hotspotd.devtools.device_files import list_directory
+
+            return list_directory(
+                payload.get("serial"),
+                payload.get("path"),
+                tools_status=tools_status,
+                runner=runner,
+            )
         if operation == "history":
             from vr_hotspotd.devtools.app_details import app_history_result
 
@@ -586,7 +595,10 @@ def execute_adb_operation(
         }
     except ADBOperationError as exc:
         message = str(exc)
-        if message == "ADB is not installed" or message == "ADB tools status is unavailable":
+        typed_code = getattr(exc, "result_code", None)
+        if isinstance(typed_code, str) and typed_code:
+            result_code = typed_code
+        elif message == "ADB is not installed" or message == "ADB tools status is unavailable":
             result_code = RESULT_TOOLS_UNAVAILABLE
         elif message == "ADB output exceeded the configured limit":
             result_code = RESULT_OUTPUT_LIMIT

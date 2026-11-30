@@ -90,6 +90,7 @@ window.UI_FIELD_VISIBILITY = {
     '/assets/devhub_app_details.css',
     '/assets/devhub_capture.css',
     '/assets/devhub_logcat.css',
+    '/assets/devhub_files.css',
   ];
   const scripts = [
     '/assets/devhub.js',
@@ -101,6 +102,7 @@ window.UI_FIELD_VISIBILITY = {
     '/assets/devhub_app_details.js',
     '/assets/devhub_capture.js',
     '/assets/devhub_logcat.js',
+    '/assets/devhub_files.js',
   ];
   for (const href of stylesheets) {
     const stylesheet = document.createElement('link');

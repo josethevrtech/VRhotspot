@@ -1,0 +1,72 @@
+.devhub-files-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.devhub-files-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.devhub-files-breadcrumb {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.devhub-files-crumb {
+  border: 0;
+  background: none;
+  color: var(--text-main);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.devhub-files-crumb:hover,
+.devhub-files-crumb:focus-visible {
+  background: var(--bg-input);
+}
+
+.devhub-files-sep {
+  color: var(--text-muted);
+}
+
+#devhubFilesList {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.devhub-files-entry[data-type="directory"] .devhub-files-name {
+  font-weight: 600;
+}
+
+.devhub-files-name {
+  overflow-wrap: anywhere;
+}
+
+#devhubFilesStatus[data-state="error"] {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+/* File names can reveal personal content. */
+.devhub-privacy-active #devhubFilesList .devhub-files-name {
+  position: relative;
+  color: transparent !important;
+  user-select: none;
+}
+
+.devhub-privacy-active #devhubFilesList .devhub-files-name::after {
+  content: "Name hidden";
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--text-main);
+}

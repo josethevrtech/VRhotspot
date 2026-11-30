@@ -23,6 +23,16 @@ from vr_hotspotd.devtools.adb_operations import (
 )
 from vr_hotspotd.devtools.apk_upload import APK_UPLOAD_PATH, handle_apk_upload
 from vr_hotspotd.devtools.app_details import APP_HISTORY
+from vr_hotspotd.devtools.device_files import (
+    FILE_UPLOAD_PATH,
+    RESULT_FILE_EXISTS,
+    RESULT_FILE_TOO_LARGE,
+    RESULT_NOT_A_DIRECTORY,
+    RESULT_NOT_A_FILE,
+    RESULT_NOT_FOUND,
+    download_file,
+    handle_file_upload,
+)
 from vr_hotspotd.devtools.capture import (
     RESULT_BUSY,
     RESULT_INVALID_MEDIA,
@@ -60,6 +70,7 @@ CAPTURE_RECORDING_PATH = "/v1/devbridge/adb/capture/recording"
 _CAPTURE_OPERATIONS = {
     CAPTURE_SCREENSHOT_PATH: "screenshot",
     CAPTURE_RECORDING_PATH: "recording",
+    "/v1/devbridge/adb/files/download": "file_download",
 }
 BROWSER_SESSION_PATH = "/v1/auth/browser-session"
 BROWSER_SESSION_LOGOUT_PATH = "/v1/auth/browser-session/logout"
@@ -94,6 +105,8 @@ _DEVHUB_ASSET_TYPES = {
     "/assets/devhub_capture.js": "application/javascript; charset=utf-8",
     "/assets/devhub_logcat.css": "text/css; charset=utf-8",
     "/assets/devhub_logcat.js": "application/javascript; charset=utf-8",
+    "/assets/devhub_files.css": "text/css; charset=utf-8",
+    "/assets/devhub_files.js": "application/javascript; charset=utf-8",
 }
 
 _GET_OPERATIONS = {
@@ -117,6 +130,8 @@ _POST_OPERATIONS = {
     # Logcat filters travel in the POST body so they never reach request logs.
     "/v1/devbridge/adb/logcat": "logcat",
     "/v1/devbridge/adb/logcat/clear": "logcat_clear",
+    # POST keeps device folder paths out of logged request lines.
+    "/v1/devbridge/adb/files/list": "files_list",
 }
 
 _TOOLS_POST_OPERATIONS = {
@@ -133,6 +148,11 @@ _RESULT_HTTP_STATUS = {
     RESULT_FAILED: 409,
     RESULT_BUSY: 409,
     RESULT_INVALID_MEDIA: 502,
+    RESULT_NOT_FOUND: 404,
+    RESULT_NOT_A_DIRECTORY: 400,
+    RESULT_NOT_A_FILE: 400,
+    RESULT_FILE_EXISTS: 409,
+    RESULT_FILE_TOO_LARGE: 413,
 }
 
 _TOOLS_RESULT_HTTP_STATUS = {
@@ -302,6 +322,8 @@ class DevHubAPIHandler(APIHandler):
         try:
             if operation == "screenshot":
                 media = take_screenshot(request.get("serial"))
+            elif operation == "file_download":
+                media = download_file(request.get("serial"), request.get("path"))
             else:
                 media = record_screen(request.get("serial"), request.get("duration_s"))
         except Exception as exc:  # mapped to a typed, non-sensitive envelope
@@ -489,12 +511,14 @@ class DevHubAPIHandler(APIHandler):
         operation = _POST_OPERATIONS.get(path)
         tools_operation = _TOOLS_POST_OPERATIONS.get(path)
         is_apk_upload = path == APK_UPLOAD_PATH
+        is_file_upload = path == FILE_UPLOAD_PATH
         is_wireless_bootstrap = path == WIRELESS_BOOTSTRAP_PATH
         capture_operation = _CAPTURE_OPERATIONS.get(path)
         if (
             operation is None
             and tools_operation is None
             and not is_apk_upload
+            and not is_file_upload
             and not is_wireless_bootstrap
             and capture_operation is None
         ):
@@ -510,6 +534,15 @@ class DevHubAPIHandler(APIHandler):
 
         if is_apk_upload:
             handle_apk_upload(self, cid)
+            return
+
+        if is_file_upload:
+            handle_file_upload(
+                self,
+                cid,
+                status_for=lambda code: _RESULT_HTTP_STATUS.get(code, 500),
+                failure=capture_failure,
+            )
             return
 
         body, warnings = self._read_json_body()
