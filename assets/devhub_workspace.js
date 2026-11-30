@@ -3,7 +3,10 @@
 
   const AUTO_REFRESH_MS = 5000;
   const VIEW_KEY = 'vrhs_devhub_workspace_view';
-  const VIEW_NAMES = ['device', 'apps', 'connection', 'tools'];
+  // Views whose cards are contributed by separate Developer Hub modules. Their
+  // tab and quick action stay hidden until a module adds a card to the panel.
+  const EXTENSION_VIEWS = ['diagnostics', 'files'];
+  const VIEW_NAMES = ['device', 'apps', 'diagnostics', 'files', 'connection', 'tools'];
   const EMPTY_DEVICE_LABELS = new Set([
     '',
     '--',
@@ -196,9 +199,10 @@
     return button;
   }
 
-  function quickAction(title, detail, action) {
+  function quickAction(title, detail, action, view = '') {
     const item = document.createElement('div');
     item.className = 'devhub-quick-action';
+    if (view) item.dataset.view = view;
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -237,6 +241,18 @@
         () => setView('apps'),
       ),
       quickAction(
+        'Diagnostics',
+        'Read headset logs, capture the screen, and measure performance.',
+        () => setView('diagnostics'),
+        'diagnostics',
+      ),
+      quickAction(
+        'Files',
+        'Move files between this computer and the headset\'s shared storage.',
+        () => setView('files'),
+        'files',
+      ),
+      quickAction(
         'Connection',
         'Manage wireless ADB, pairing, discovery, and connected devices.',
         () => setView('connection'),
@@ -261,6 +277,24 @@
     grid.className = 'devhub-workspace-grid';
     node.appendChild(grid);
     return { node, grid };
+  }
+
+  function syncExtensionViews() {
+    let activeHidden = false;
+    for (const view of EXTENSION_VIEWS) {
+      const grid = document.querySelector(
+        `#devhubWorkspace .devhub-workspace-panel[data-view="${view}"] .devhub-workspace-grid`,
+      );
+      const hasContent = !!(grid && grid.children.length);
+      document.querySelectorAll(
+        `#devhubWorkspace .devhub-workspace-tab[data-view="${view}"], #devhubWorkspace .devhub-quick-action[data-view="${view}"]`,
+      ).forEach((node) => {
+        node.hidden = !hasContent;
+      });
+      const tab = document.querySelector(`#devhubWorkspace .devhub-workspace-tab[data-view="${view}"]`);
+      if (!hasContent && tab && tab.classList.contains('active')) activeHidden = true;
+    }
+    if (activeHidden) setView('device');
   }
 
   function scheduleSourceSync() {
@@ -357,6 +391,8 @@
     tabs.append(
       workspaceTab('device', 'Device'),
       workspaceTab('apps', 'Apps'),
+      workspaceTab('diagnostics', 'Diagnostics'),
+      workspaceTab('files', 'Files'),
       workspaceTab('connection', 'Connection'),
       workspaceTab('tools', 'Tools'),
     );
@@ -370,6 +406,8 @@
     const panels = {
       device: panel('device'),
       apps: panel('apps'),
+      diagnostics: panel('diagnostics'),
+      files: panel('files'),
       connection: panel('connection'),
       tools: panel('tools'),
     };
@@ -396,6 +434,8 @@
       activity,
       panels.device.node,
       panels.apps.node,
+      panels.diagnostics.node,
+      panels.files.node,
       panels.connection.node,
       panels.tools.node,
       meta,
@@ -411,6 +451,12 @@
     }
 
     setView(readView());
+    syncExtensionViews();
+    const extensionObserver = new MutationObserver(syncExtensionViews);
+    for (const view of EXTENSION_VIEWS) {
+      extensionObserver.observe(panels[view].grid, { childList: true });
+    }
+    document.dispatchEvent(new CustomEvent('devhub:workspace-ready'));
     updateDeviceBar();
     syncActivity();
     observeSources(feedback);

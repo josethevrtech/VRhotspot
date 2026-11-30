@@ -46,7 +46,7 @@ def test_workspace_is_device_first_and_removes_manual_refresh_ui():
 def test_workspace_groups_existing_features_into_clear_views():
     source = WORKSPACE_JS.read_text(encoding="utf-8")
 
-    for view in ("device", "apps", "connection", "tools"):
+    for view in ("device", "apps", "diagnostics", "files", "connection", "tools"):
         assert f"workspaceTab('{view}'" in source
         assert f"panel('{view}')" in source
 
@@ -137,3 +137,16 @@ def test_workspace_javascript_parses_with_node(asset):
     )
 
     assert completed.returncode == 0, completed.stderr
+
+
+def test_extension_views_wait_for_module_cards_and_announce_readiness():
+    source = WORKSPACE_JS.read_text(encoding="utf-8")
+
+    assert "const EXTENSION_VIEWS = ['diagnostics', 'files'];" in source
+    assert "function syncExtensionViews()" in source
+    assert "extensionObserver.observe(panels[view].grid, { childList: true });" in source
+    assert "new CustomEvent('devhub:workspace-ready')" in source
+    dom_test = ROOT / "tests" / "js" / "devhub_workspace_views.test.mjs"
+    dom_source = dom_test.read_text(encoding="utf-8")
+    assert "extension views stay hidden until a module contributes a card" in dom_source
+    assert "a saved empty extension view falls back to the device view" in dom_source
