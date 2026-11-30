@@ -458,3 +458,39 @@ def test_cli_logcat_rejects_invalid_arguments(cli, argv, capsys):
         cli(argv)
     assert rejected.value.code == 2
     capsys.readouterr()
+
+
+def test_cursor_poll_over_output_limit_resumes_from_bounded_tail(monkeypatch):
+    import vr_hotspotd.devtools.adb_operations as adb_operations
+
+    monkeypatch.setattr(adb_operations, "ADB_OUTPUT_LIMIT_BYTES", 64)
+    backlog = "  1764538000.101  1234  1250 I Chatty  : " + "x" * 200 + "\n"
+    tail = "  1764538009.000  1234  1250 I Chatty  : newest\n"
+    runner = _Recorder([(backlog, 0), (tail, 0)])
+
+    result = execute_adb_operation(
+        "logcat",
+        {"serial": SERIAL, "since": "1764538000.000", "lines": 50},
+        tools_status=TOOLS,
+        runner=runner,
+    )
+
+    assert result["success"] is True
+    assert runner.calls[0]["argv"] == [*LOGCAT_PREFIX, "-T", "1764538000.000", "*:V"]
+    assert runner.calls[1]["argv"] == [*LOGCAT_PREFIX, "-t", "50", "*:V"]
+    assert result["data"]["cursor_reset"] is True
+    assert result["data"]["truncated"] is True
+    assert result["data"]["cursor"] == "1764538009.000"
+    assert [entry["message"] for entry in result["data"]["entries"]] == ["newest"]
+
+
+def test_tail_snapshot_over_output_limit_still_reports_the_limit(monkeypatch):
+    import vr_hotspotd.devtools.adb_operations as adb_operations
+
+    monkeypatch.setattr(adb_operations, "ADB_OUTPUT_LIMIT_BYTES", 64)
+    runner = _Recorder([("x" * 200, 0)])
+
+    result = execute_adb_operation("logcat", {"serial": SERIAL}, tools_status=TOOLS, runner=runner)
+
+    assert result["result_code"] == "output_limit_exceeded"
+    assert len(runner.calls) == 1

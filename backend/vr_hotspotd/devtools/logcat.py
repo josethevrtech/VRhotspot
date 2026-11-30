@@ -35,6 +35,7 @@ LOGCAT_CRASH_DEFAULT_LINES = 200
 LOGCAT_ANR_SCAN_LINES = 1000
 LOGCAT_TEXT_FILTER_MAX = 200
 LOGCAT_LEVELS = ("V", "D", "I", "W", "E", "F")
+_OUTPUT_LIMIT_MESSAGE = "ADB output exceeded the configured limit"
 
 # ``-v epoch`` keeps timestamps free of spaces so they round-trip through
 # ``-T`` unchanged: seconds since the epoch with millisecond precision.
@@ -210,27 +211,40 @@ def logcat_snapshot(
                 package_running=False,
                 entries=[],
                 truncated=False,
+                cursor_reset=False,
                 cursor=validated_since,
             )
         validated_pid = pids[0]
         filters["pid"] = validated_pid
 
-    arguments: List[str] = []
-    if validated_since is not None:
-        arguments += ["-T", validated_since]
-    else:
-        arguments += ["-t", str(line_cap)]
-    if validated_pid is not None:
-        arguments.append(f"--pid={validated_pid}")
-    arguments.append(f"*:{min_level}")
+    def dump(window: List[str]) -> ADBExecution:
+        arguments = list(window)
+        if validated_pid is not None:
+            arguments.append(f"--pid={validated_pid}")
+        arguments.append(f"*:{min_level}")
+        return _run(
+            _logcat_argv(adb, validated_serial, *arguments),
+            timeout_s=ADB_APP_OPERATION_TIMEOUT_S,
+            runner=runner,
+        )
 
-    execution = _run(
-        _logcat_argv(adb, validated_serial, *arguments),
-        timeout_s=ADB_APP_OPERATION_TIMEOUT_S,
-        runner=runner,
-    )
+    tail_window = ["-t", str(line_cap)]
+    cursor_reset = False
+    if validated_since is None:
+        execution = dump(tail_window)
+    else:
+        try:
+            execution = dump(["-T", validated_since])
+        except ADBOperationError as exc:
+            # ``-T`` is not line-capped. After a long pause or on a chatty
+            # headset the backlog can exceed the output limit, and the cursor
+            # would never advance. Skip the backlog and resume from the tail.
+            if str(exc) != _OUTPUT_LIMIT_MESSAGE:
+                raise
+            execution = dump(tail_window)
+            cursor_reset = True
     entries: List[Dict[str, Any]] = []
-    truncated = False
+    truncated = cursor_reset
     if execution.returncode == 0:
         entries = [entry for entry in parse_logcat_lines(execution.stdout) if _matches_text(entry, needle)]
         if len(entries) > line_cap:
@@ -248,6 +262,7 @@ def logcat_snapshot(
         package_running=None if validated_package is None else True,
         entries=entries,
         truncated=truncated,
+        cursor_reset=cursor_reset,
         cursor=cursor,
     )
 

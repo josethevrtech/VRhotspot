@@ -190,11 +190,16 @@
         setStatus(`${request.package} is not running. Start it, then try again.`);
         return;
       }
+      if (data.cursor_reset && state.entries.length) {
+        state.entries.push({ raw: '--- Skipped older lines: more logs arrived than one poll can carry ---' });
+      }
       appendEntries(entries);
       rememberCursor(data.cursor || null, entries);
       state.mode = 'logs';
       renderEntries();
-      const suffix = data.truncated ? ' (older lines were trimmed)' : '';
+      const suffix = data.cursor_reset
+        ? ' (skipped older lines to catch up)'
+        : (data.truncated ? ' (older lines were trimmed)' : '');
       setStatus(`${state.live ? 'Live' : 'Snapshot'} · ${state.entries.length} lines${suffix}`);
     } catch {
       stopLive();

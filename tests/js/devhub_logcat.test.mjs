@@ -180,3 +180,29 @@ test('crash view lists crash buffer and ANR records', async () => {
     dom.window.close();
   }
 });
+
+test('a cursor reset adds a skipped-lines marker and status note', async () => {
+  const older = { ts: '1764538000.101', pid: 1, tid: 1, level: 'I', tag: 'A', message: 'older' };
+  const newest = { ts: '1764538099.000', pid: 1, tid: 1, level: 'I', tag: 'A', message: 'newest' };
+  const { dom, window, document, calls } = await boot({
+    responses: [
+      okResponse({ entries: [older], cursor: older.ts }),
+      okResponse({ entries: [newest], cursor: newest.ts, truncated: true, cursor_reset: true }),
+    ],
+  });
+  try {
+    click(document, 'devhubLogcatSnapshot');
+    await tick(window);
+    click(document, 'devhubLogcatSnapshot');
+    await tick(window);
+
+    assert.equal(calls[1].body.since, older.ts);
+    const rendered = lines(document);
+    assert.equal(rendered.length, 3);
+    assert.match(rendered[1], /Skipped older lines/);
+    assert.match(rendered[2], /newest$/);
+    assert.match(document.getElementById('devhubLogcatStatus').textContent, /skipped older lines/);
+  } finally {
+    dom.window.close();
+  }
+});
