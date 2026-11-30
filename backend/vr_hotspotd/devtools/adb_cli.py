@@ -25,6 +25,8 @@ ADB_PAIR_PATH = "/v1/devbridge/adb/pair"
 ADB_CONNECT_PATH = "/v1/devbridge/adb/connect"
 ADB_DISCONNECT_PATH = "/v1/devbridge/adb/disconnect"
 ADB_PACKAGES_PATH = "/v1/devbridge/adb/packages"
+ADB_PACKAGE_DETAILS_PATH = "/v1/devbridge/adb/package-details"
+ADB_HISTORY_PATH = "/v1/devbridge/adb/history"
 ADB_INSTALL_PATH = "/v1/devbridge/adb/install"
 ADB_LAUNCH_PATH = "/v1/devbridge/adb/launch"
 ADB_STOP_PATH = "/v1/devbridge/adb/stop"
@@ -317,6 +319,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include system packages instead of listing third-party apps only.",
     )
 
+    details_parser = commands.add_parser(
+        "app-info",
+        help="Show version, installer, size, and permissions for one application.",
+    )
+    _add_common_arguments(details_parser)
+    _add_serial_argument(details_parser)
+    _add_package_argument(details_parser)
+
+    history_parser = commands.add_parser(
+        "history",
+        help="Show recent install, uninstall, and clear-data activity.",
+    )
+    _add_common_arguments(history_parser)
+    history_parser.add_argument(
+        "--serial",
+        type=_validated_serial_argument,
+        default=None,
+        help="Only show activity for this adb serial.",
+    )
+
     install_parser = commands.add_parser(
         "install",
         help="Install or update an APK on one headset.",
@@ -455,6 +477,20 @@ def _operation_request(
             None,
             (),
         )
+    if operation == "app-info":
+        query = urlencode({"serial": args.serial, "package": args.package})
+        return (
+            ADB_PACKAGE_DETAILS_PATH + "?" + query,
+            "GET",
+            "an application details result",
+            None,
+            (),
+        )
+    if operation == "history":
+        path = ADB_HISTORY_PATH
+        if args.serial:
+            path += "?" + urlencode({"serial": args.serial})
+        return path, "GET", "an application history result", None, ()
     if operation == "install":
         return (
             ADB_INSTALL_PATH,
