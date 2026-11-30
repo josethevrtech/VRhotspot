@@ -13,6 +13,7 @@ FILES = (
     ROOT / "backend" / "vr_hotspotd" / "devtools" / "adb_cli.py",
     ROOT / "backend" / "vr_hotspotd" / "devtools" / "wireless_bootstrap.py",
     ROOT / "backend" / "vr_hotspotd" / "devtools" / "app_details.py",
+    ROOT / "backend" / "vr_hotspotd" / "devtools" / "capture.py",
 )
 
 
