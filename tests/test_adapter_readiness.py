@@ -86,6 +86,35 @@ def test_wifi_6e_adapter_6ghz_blocked_by_regdomain():
     assert adapter["channel_width_hints"]["supports_160mhz"] is True
 
 
+def test_no_ir_only_6ghz_channels_blocked_by_regdomain_under_valid_country():
+    model = _model([_adapter(has_6ghz_frequencies=True, six_ghz_no_ir_only=True)])
+
+    adapter = model["adapters"][0]
+    assert adapter["six_ghz_state"] == "blocked_by_regdomain"
+    assert "regdom_no_ir_blocks_6ghz" in adapter["reason_codes"]
+    assert adapter["readiness_state"] == "good_for_vr"
+
+
+def test_no_ir_only_6ghz_channels_blocked_by_driver_when_self_managed():
+    model = _model(
+        [
+            _adapter(
+                has_6ghz_frequencies=True,
+                six_ghz_no_ir_only=True,
+                regdom={"country": "US", "source": "self-managed", "global_country": "US"},
+            )
+        ]
+    )
+
+    assert model["adapters"][0]["six_ghz_state"] == "blocked_by_driver"
+
+
+def test_disabled_6ghz_channels_stay_blocked_by_driver():
+    model = _model([_adapter(has_6ghz_frequencies=True)])
+
+    assert model["adapters"][0]["six_ghz_state"] == "blocked_by_driver"
+
+
 def test_internal_wlan0_deprioritized_when_usb_adapter_exists():
     model = _model(
         [

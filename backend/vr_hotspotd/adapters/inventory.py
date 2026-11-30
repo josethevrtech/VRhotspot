@@ -384,8 +384,15 @@ def inventory_from_host_facts_snapshot(
         }
         item.update(usb_id=facts.usb_id, display_name=facts.display_name,
                     automatic_radio=recommend(phys_by_name[phy].non_dfs_ap_options) if phy_facts_available else None)
-        if phy_facts_available and any(freq.band == "6ghz" for freq in phys_by_name[phy].frequencies):
+        six_ghz_freqs = [f for f in phys_by_name[phy].frequencies if f.band == "6ghz"] if phy_facts_available else []
+        if six_ghz_freqs:
             item["has_6ghz_frequencies"] = True
+            # Channels the regulatory layer lists but forbids initiating on (no IR),
+            # as opposed to channels the driver/firmware disabled outright.
+            if not any(not f.disabled and not f.no_ir for f in six_ghz_freqs) and any(
+                not f.disabled and f.no_ir for f in six_ghz_freqs
+            ):
+                item["six_ghz_no_ir_only"] = True
         enriched.append(item)
 
         if supports_ap is True:

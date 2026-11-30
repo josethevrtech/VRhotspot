@@ -244,6 +244,59 @@ def test_snapshot_distinguishes_disabled_6ghz_channels_from_absent_channels():
     assert adapter["six_ghz_state"] == "blocked_by_driver"
 
 
+def _snapshot_with_no_ir_only_6ghz(regulatory_source):
+    snapshot = make_host_facts_snapshot()
+    phy = snapshot.iw_phys[0]
+    no_ir_channels = tuple(
+        host_facts.FrequencyFacts(
+            frequency_mhz=mhz, channel=channel, band="6ghz", disabled=False, no_ir=True, dfs=False,
+        )
+        for mhz, channel in ((5955, 1), (5975, 5), (6115, 33))
+    )
+    regulatory = snapshot.regulatory
+    phy_regdoms = tuple(replace(reg, source=regulatory_source) for reg in regulatory.phys)
+    adapters = tuple(replace(item, regulatory_source=regulatory_source) for item in snapshot.adapters)
+    return replace(
+        snapshot,
+        iw_phys=(replace(phy, frequencies=(*phy.frequencies, *no_ir_channels)),),
+        regulatory=replace(regulatory, phys=phy_regdoms),
+        adapters=adapters,
+    )
+
+
+def test_snapshot_no_ir_only_6ghz_is_regdomain_block_for_cfg80211_country():
+    snapshot = _snapshot_with_no_ir_only_6ghz("global")
+
+    adapter = build_readiness_model(host_facts_snapshot=snapshot)["adapters"][0]
+
+    assert adapter["supports_6ghz"] is False
+    assert adapter["six_ghz_state"] == "blocked_by_regdomain"
+    assert "regdom_no_ir_blocks_6ghz" in adapter["reason_codes"]
+
+
+def test_snapshot_no_ir_only_6ghz_is_driver_block_for_self_managed_regdomain():
+    snapshot = _snapshot_with_no_ir_only_6ghz("self-managed")
+
+    adapter = build_readiness_model(host_facts_snapshot=snapshot)["adapters"][0]
+
+    assert adapter["supports_6ghz"] is False
+    assert adapter["six_ghz_state"] == "blocked_by_driver"
+    assert "regdom_no_ir_blocks_6ghz" not in adapter["reason_codes"]
+
+
+def test_snapshot_mixed_disabled_and_no_ir_6ghz_stays_no_ir_only():
+    snapshot = _snapshot_with_no_ir_only_6ghz("global")
+    phy = snapshot.iw_phys[0]
+    disabled_channel = host_facts.FrequencyFacts(
+        frequency_mhz=7115, channel=233, band="6ghz", disabled=True, no_ir=False, dfs=False,
+    )
+    snapshot = replace(snapshot, iw_phys=(replace(phy, frequencies=(*phy.frequencies, disabled_channel)),))
+
+    adapter = build_readiness_model(host_facts_snapshot=snapshot)["adapters"][0]
+
+    assert adapter["six_ghz_state"] == "blocked_by_regdomain"
+
+
 def test_partial_phy_failure_keeps_adapter_but_capabilities_unknown():
     snapshot = make_host_facts_snapshot()
     failed_phy = replace(

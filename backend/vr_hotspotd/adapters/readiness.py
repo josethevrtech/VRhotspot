@@ -305,6 +305,12 @@ def _six_ghz_state(
     if regdom["status"] in ("global_or_unknown", "no_ir_blocked"):
         return SIX_GHZ_BLOCKED_REGDOMAIN
     if not supports_6ghz:
+        # All 6 GHz channels "no IR" (not disabled) under a cfg80211-managed
+        # country is a regulatory-database limit the user can affect (country,
+        # wireless-regdb). A self-managed driver owns its regulatory rules, so
+        # the same flags there are a driver/firmware limit.
+        if _boolish(adapter.get("six_ghz_no_ir_only")) and not regdom["self_managed"]:
+            return SIX_GHZ_BLOCKED_REGDOMAIN
         return SIX_GHZ_BLOCKED_DRIVER
     hostapd_6ghz = adapter.get("hostapd_6ghz_capable")
     if hostapd_6ghz is False:
