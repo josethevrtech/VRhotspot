@@ -140,6 +140,24 @@ running the browser.
   Web Portal in a browser to download screenshots and recordings.
 - Privacy Mode hides the in-page screenshot preview.
 
+## Logcat
+
+Logcat is collected only when you ask for it. Each request is one bounded
+`logcat -d` dump of at most 1,000 entries, never a held-open stream. A live
+view polls with the previous result's `cursor` (an epoch timestamp passed to
+`logcat -T`), so it only fetches new lines. If more lines arrived than one
+response can carry, the daemon skips ahead to the newest lines and the view
+marks the gap.
+
+- Filter by package (resolved to its process with `pidof`) or by process ID,
+  by minimum level (V, D, I, W, E, F), and by text. The daemon applies the text
+  filter itself; it is never passed to adb or the headset shell.
+- The crash view reads the `crash` buffer and `am_anr` records from the
+  `events` buffer.
+- Clearing the headset's log buffers (`logcat -c`) needs explicit confirmation.
+- Log contents are returned to the caller only and are never written to the
+  daemon's journal.
+
 ## Typed API operations
 
 All routes require the same authentication as other `/v1` endpoints.
@@ -179,29 +197,6 @@ The lower-level typed pair/connect operations remain available for CLI,
 automation, tests, and internal guided workflows. Developer Hub does not expose
 permanent manual pairing-code, IP-address, or ADB-port forms.
 
-## Logcat
-
-Logcat is collected only when you ask for it. Each request is one bounded
-`logcat -d` dump of at most 1,000 entries, never a held-open stream. A live
-view polls with the previous result's `cursor` (an epoch timestamp passed to
-`logcat -T`), so it only fetches new lines.
-
-- Filter by package (resolved to its process with `pidof`) or by process ID,
-  by minimum level (V, D, I, W, E, F), and by text. The daemon applies the text
-  filter itself; it is never passed to adb or the headset shell.
-- The crash view reads the `crash` buffer and `am_anr` records from the
-  `events` buffer.
-- Clearing the headset's log buffers (`logcat -c`) needs explicit confirmation.
-- Log contents are returned to the caller only and are never written to the
-  daemon's journal.
-
-```sh
-vr-hotspot-adb logcat --serial 192.168.68.23:5555 --level W --package com.example.app
-vr-hotspot-adb logcat --serial 192.168.68.23:5555 --since 1764538001.500
-vr-hotspot-adb logcat-crashes --serial 192.168.68.23:5555
-vr-hotspot-adb logcat-clear --serial 192.168.68.23:5555 --yes
-```
-
 ## Safety constraints
 
 - No arbitrary ADB command surface.
@@ -225,13 +220,17 @@ vr-hotspot devbridge logcat-command --ip 192.168.68.23
 vr-hotspot devbridge tools status
 ```
 
-The Developer Hub CLI covers the same app and capture operations:
+The Developer Hub CLI covers the same app, capture and logcat operations:
 
 ```sh
 vr-hotspot-adb app-info --serial 192.168.68.23:5555 --package com.example.app
 vr-hotspot-adb history --serial 192.168.68.23:5555
 vr-hotspot-adb screenshot --serial 192.168.68.23:5555
 vr-hotspot-adb record --serial 192.168.68.23:5555 --duration 15 --output clip.mp4
+vr-hotspot-adb logcat --serial 192.168.68.23:5555 --level W --package com.example.app
+vr-hotspot-adb logcat --serial 192.168.68.23:5555 --since 1764538001.500
+vr-hotspot-adb logcat-crashes --serial 192.168.68.23:5555
+vr-hotspot-adb logcat-clear --serial 192.168.68.23:5555 --yes
 ```
 
 Captures are written to new mode-0600 files; existing files and symlinks are
