@@ -981,11 +981,7 @@ _apt_update_with_retry() {
 }
 
 _rpm_ostree_already_requested_output() {
-    local output_lower
-    output_lower="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
-    [[ "$output_lower" == *"already requested"* ]] && \
-        [[ "$output_lower" == *"package/capability"* ]] && \
-        [[ "$output_lower" == *"rpm-ostree"* ]]
+    grep -Eiq '^error: package/capability .+ is already requested([[:space:]]|$)' <<< "${1:-}"
 }
 
 _run_rpm_ostree_install() {
