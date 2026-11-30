@@ -891,6 +891,10 @@ async function runFullPortalScenario({ passphraseSaved, enableInternet = true })
   // Autosave's field listeners require trusted events, which jsdom cannot
   // synthesize; the performance-preset click drives the identical
   // scheduleSave(true) path and is a legitimate user edit.
+  document.getElementById('btnApplyVrProfile').click();
+  assert.equal(window.getForm().qos_preset, 'balanced');
+  document.getElementById('btnApplyVrProfileStable').click();
+  assert.equal(window.getForm().qos_preset, 'vr');
   document.getElementById('btnApplyVrProfileHigh').click();
   await waitFor(
     window,
