@@ -158,6 +158,21 @@ marks the gap.
 - Log contents are returned to the caller only and are never written to the
   daemon's journal.
 
+## Performance
+
+The Performance card and `vr-hotspot-adb performance` take read-only samples
+on request: CPU use (from `/proc/stat`, or `dumpsys cpuinfo` as a fallback),
+system and optional per-app memory, thermal status and sensor temperatures,
+battery, the Android display refresh rate, and, on Quest, frame rate and frame
+timing from the most recent VrApi log line. VrApi statistics appear only while
+an immersive app is running.
+
+A metric the headset does not expose is reported as unavailable with a reason;
+nothing is estimated. Recording polls about every 1.5 s for at most 10 minutes
+and exports CSV or JSON in the browser. The card lists frame budgets for 72,
+80, 90 and 120 Hz. These are indicative developer readings, not an
+authoritative VRC or certification result.
+
 ## Headset files
 
 The **Files** view browses the headset's shared storage (`/sdcard`), the area
@@ -194,6 +209,7 @@ Read operations include:
 - `GET /v1/devbridge/adb/package-details?serial=&package=`
 - `GET /v1/devbridge/adb/history[?serial=]`
 - `GET /v1/devbridge/adb/logcat/crashes`
+- `GET /v1/devbridge/adb/performance`
 - `POST /v1/devbridge/adb/logcat` (read-only; filters travel in the body)
 
 Typed, user-triggered operations include:
@@ -242,7 +258,7 @@ vr-hotspot devbridge logcat-command --ip 192.168.68.23
 vr-hotspot devbridge tools status
 ```
 
-The Developer Hub CLI covers the same app, capture and logcat operations:
+The Developer Hub CLI covers the same app, capture, logcat and performance operations:
 
 ```sh
 vr-hotspot-adb app-info --serial 192.168.68.23:5555 --package com.example.app
@@ -256,6 +272,7 @@ vr-hotspot-adb logcat-clear --serial 192.168.68.23:5555 --yes
 vr-hotspot-adb files list --serial 192.168.68.23:5555 --path /sdcard/Download
 vr-hotspot-adb files pull --serial 192.168.68.23:5555 --path /sdcard/Download/log.txt
 vr-hotspot-adb files push --serial 192.168.68.23:5555 --dir /sdcard/Download --file ./config.json
+vr-hotspot-adb performance --serial 192.168.68.23:5555 --package com.example.app
 ```
 
 Captures and pulled files are written to new mode-0600 files; existing files and symlinks are

@@ -581,6 +581,17 @@ def execute_adb_operation(
                 runner=runner,
             )
         # --- end Developer Hub logcat ---
+        # --- Developer Hub performance (phase 6) ---
+        if operation == "performance":
+            from vr_hotspotd.devtools.performance import performance_snapshot
+
+            return performance_snapshot(
+                payload.get("serial"),
+                package=payload.get("package"),
+                tools_status=tools_status,
+                runner=runner,
+            )
+        # --- end Developer Hub performance ---
         raise ADBOperationError(f"unsupported ADB operation: {operation}")
     except subprocess.TimeoutExpired:
         return {
