@@ -156,6 +156,8 @@ Read operations include:
 - `GET /v1/devbridge/adb/device-overview`
 - `GET /v1/devbridge/adb/package-details?serial=&package=`
 - `GET /v1/devbridge/adb/history[?serial=]`
+- `GET /v1/devbridge/adb/logcat/crashes`
+- `POST /v1/devbridge/adb/logcat` (read-only; filters travel in the body)
 
 Typed, user-triggered operations include:
 
@@ -169,12 +171,36 @@ Typed, user-triggered operations include:
 - `POST /v1/devbridge/adb/disconnect`
 - `POST /v1/devbridge/adb/capture/screenshot` (returns `image/png`)
 - `POST /v1/devbridge/adb/capture/recording` with `duration_s` 1–30 (returns `video/mp4`)
+- `POST /v1/devbridge/adb/logcat/clear` (requires `"confirm": true`)
 - `POST /v1/devbridge/tools/install`
 - `POST /v1/devbridge/tools/remove`
 
 The lower-level typed pair/connect operations remain available for CLI,
 automation, tests, and internal guided workflows. Developer Hub does not expose
 permanent manual pairing-code, IP-address, or ADB-port forms.
+
+## Logcat
+
+Logcat is collected only when you ask for it. Each request is one bounded
+`logcat -d` dump of at most 1,000 entries, never a held-open stream. A live
+view polls with the previous result's `cursor` (an epoch timestamp passed to
+`logcat -T`), so it only fetches new lines.
+
+- Filter by package (resolved to its process with `pidof`) or by process ID,
+  by minimum level (V, D, I, W, E, F), and by text. The daemon applies the text
+  filter itself; it is never passed to adb or the headset shell.
+- The crash view reads the `crash` buffer and `am_anr` records from the
+  `events` buffer.
+- Clearing the headset's log buffers (`logcat -c`) needs explicit confirmation.
+- Log contents are returned to the caller only and are never written to the
+  daemon's journal.
+
+```sh
+vr-hotspot-adb logcat --serial 192.168.68.23:5555 --level W --package com.example.app
+vr-hotspot-adb logcat --serial 192.168.68.23:5555 --since 1764538001.500
+vr-hotspot-adb logcat-crashes --serial 192.168.68.23:5555
+vr-hotspot-adb logcat-clear --serial 192.168.68.23:5555 --yes
+```
 
 ## Safety constraints
 
@@ -184,7 +210,7 @@ permanent manual pairing-code, IP-address, or ADB-port forms.
 - No passphrase in public results or diagnostic artifacts.
 - No wireless ADB mutation before VRhotspot network verification.
 - Bounded polling, connection retries, output size, and subprocess timeouts.
-- No automatic logcat collection.
+- No automatic logcat collection; logcat runs only on a user action.
 
 ## CLI foundation
 

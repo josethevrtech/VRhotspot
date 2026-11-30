@@ -100,6 +100,7 @@ _GET_OPERATIONS = {
     "/v1/devbridge/adb/packages": "packages",
     "/v1/devbridge/adb/package-details": "package_details",
     "/v1/devbridge/adb/history": "history",
+    "/v1/devbridge/adb/logcat/crashes": "logcat_crashes",
 }
 
 _POST_OPERATIONS = {
@@ -111,6 +112,9 @@ _POST_OPERATIONS = {
     "/v1/devbridge/adb/stop": "stop",
     "/v1/devbridge/adb/clear-data": "clear_data",
     "/v1/devbridge/adb/uninstall": "uninstall",
+    # Logcat filters travel in the POST body so they never reach request logs.
+    "/v1/devbridge/adb/logcat": "logcat",
+    "/v1/devbridge/adb/logcat/clear": "logcat_clear",
 }
 
 _TOOLS_POST_OPERATIONS = {
@@ -443,6 +447,8 @@ class DevHubAPIHandler(APIHandler):
             request = {"serial": qs.get("serial"), "package": qs.get("package")}
         elif operation == "history":
             request = {"serial": qs.get("serial")}
+        elif operation == "logcat_crashes":
+            request = {"serial": qs.get("serial"), "lines": qs.get("lines")}
         self._respond_adb_operation(
             cid=cid,
             operation=operation or "",
