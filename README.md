@@ -8,9 +8,9 @@ no router required.
 It's ideal if you travel with a MiniPC or "headless" computer puck and want to
 connect a VR headset and stream to it, even without a monitor.
 
-> **Release candidate:** VR Hotspot is currently at **v1.1.0-rc4 — Developer
-> Hub**. This is the final public validation release before stable v1.1.0.
-> Please report anything that does not work as expected.
+> **Public testing:** **v1.1.0-rc5** is the public test build for stable
+> v1.1.0. To help, follow the [call for testers](https://github.com/josethevrtech/VRhotspot/issues/157)
+> and file a **Test report** for your distro, adapter, and headset.
 
 ## Developer Hub
 

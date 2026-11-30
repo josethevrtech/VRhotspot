@@ -2,12 +2,52 @@
 
 All notable VR Hotspot release planning and release notes are tracked here.
 
-## Unreleased - v1.1.0
+## v1.1.0-rc5 - Public testing
 
-`v1.1.0-rc4` is the final public validation release before stable v1.1.0. No
-additional features are planned for this release line. Remaining changes should
-be limited to release-blocking fixes found during clean-install and distro
-validation.
+`v1.1.0-rc5` is the public test build for stable v1.1.0. Stable v1.1.0 ships
+once every official distro has a passing test report or a documented known
+issue (see the call for testers, #157). Remaining changes should be limited to
+release-blocking fixes found during testing.
+
+### Developer Hub
+
+- **App details** (#161): version, version code, target SDK, installer, APK
+  size, install/update times, and permissions for the selected app; package
+  search; recent install/uninstall/clear-data activity; confirmation before
+  Clear Data and Uninstall.
+- **Headset logs** (#163): bounded logcat snapshots, a live view, level,
+  package, and text filters, pause/copy/export, and a Crashes & ANRs view.
+- **Screen capture** (#162): PNG screenshots and 1–30 second MP4 recordings
+  downloaded through the Web Portal.
+- **Performance** (#165): CPU, memory, thermal, battery, refresh rate, and
+  VrApi FPS/frame time, a frame-budget table, and a recorder with CSV/JSON
+  export. Unreadable metrics are reported as unavailable, never estimated.
+- **Headset files** (#164): browse, download, and upload files in the
+  headset's shared storage (`/sdcard`), with no delete and no arbitrary paths.
+- New **Diagnostics** and **Files** views (#160) and matching
+  `vr-hotspot-adb` commands for every new operation.
+- In the desktop companion, captures and file transfers larger than about
+  1 MB need the Web Portal in a browser.
+
+### Connections and radio
+
+- Headset-hosted 6 GHz/160 MHz connections use the existing adapter, status,
+  and Connect/Disconnect controls; automatic VR radio settings are on by
+  default with an 80 MHz minimum (#155).
+- Streaming stability: watchdog, transmit power, startup channel, and width
+  fixes; bounded passive streaming captures in the CLI, UI, and support
+  bundles (#152).
+- Adapters that list 6 GHz channels the driver has disabled now report
+  **6 GHz blocked by driver** instead of "not supported", and no-IR-only
+  channels report the regulatory cause (#6, #27, #158). Troubleshooting docs
+  explain how to check this.
+
+### Fixes
+
+- The Balanced and Stability performance buttons apply their own QoS presets
+  again (#156).
+- On Bazzite and other rpm-ostree systems, the installer recognizes
+  "already requested" errors and asks you to reboot and rerun it (#13).
 
 ### Installer
 

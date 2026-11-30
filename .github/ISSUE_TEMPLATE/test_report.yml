@@ -1,0 +1,88 @@
+name: Test report
+description: Report the results of testing a VR Hotspot release candidate
+title: "Test report: <version> on <distro>"
+labels: ["test-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! One report per machine and distro, please.
+        Partial reports are welcome; mark anything you didn't try as "Not tested".
+        Never paste API tokens or Wi-Fi passphrases.
+  - type: input
+    id: version
+    attributes:
+      label: VR Hotspot version
+      description: Shown at the bottom of the Web UI sidebar.
+      placeholder: v1.1.0-rc5
+    validations:
+      required: true
+  - type: dropdown
+    id: distro
+    attributes:
+      label: Distro
+      options:
+        - SteamOS
+        - Arch
+        - CachyOS
+        - EndeavourOS
+        - Ubuntu
+        - Fedora
+        - Bazzite
+        - Debian (compatible, not official)
+        - Pop!_OS (compatible, not official)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: distro_version
+    attributes:
+      label: Distro version and kernel
+      description: For example the output of `cat /etc/os-release | head -2` and `uname -r`.
+      placeholder: SteamOS 3.8.16, kernel 6.11.11
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Wi-Fi adapter and driver
+      description: Model plus USB/PCI ID if you know it (`lsusb` or `lspci -nnk`).
+      placeholder: BrosTrend AXE3000 (0e8d:7961, mt7921u)
+    validations:
+      required: true
+  - type: input
+    id: headset
+    attributes:
+      label: Headset (if tested)
+      placeholder: Quest 3, Horizon OS v77
+  - type: checkboxes
+    id: passed
+    attributes:
+      label: What worked
+      description: Tick everything you tested that worked. Describe failures below.
+      options:
+        - label: Guided installer completed
+        - label: Daemon started and the Web UI opened
+        - label: Flatpak companion installed and paired automatically
+        - label: Tray launched
+        - label: Preflight ran
+        - label: Hotspot started and the headset connected (DHCP + WPA)
+        - label: Internet sharing worked
+        - label: Hotspot stop/restart worked and the tray status updated
+        - label: Developer Hub connected to the headset over wireless ADB
+        - label: Developer Hub installed, launched, and uninstalled a test APK
+        - label: Developer Hub logs, screen capture, performance, and files worked
+        - label: Uninstall worked
+  - type: textarea
+    id: failures
+    attributes:
+      label: What didn't work
+      description: Steps, what you expected, and what happened. Write "Nothing" if everything you tried worked.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (for failures)
+      description: For example `journalctl -u vr-hotspotd.service -n 200 --no-pager`, or attach a support bundle from the Web UI.
+      render: shell
