@@ -77,7 +77,8 @@ jobs:
             tests/js/devhub_app_details.test.mjs \
             tests/js/devhub_capture.test.mjs \
             tests/js/devhub_logcat.test.mjs \
-            tests/js/devhub_files.test.mjs
+            tests/js/devhub_files.test.mjs \
+            tests/js/devhub_performance.test.mjs
 
   install-matrix-check:
     runs-on: ubuntu-latest

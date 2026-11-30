@@ -16,6 +16,7 @@ FILES = (
     ROOT / "backend" / "vr_hotspotd" / "devtools" / "capture.py",
     ROOT / "backend" / "vr_hotspotd" / "devtools" / "logcat.py",
     ROOT / "backend" / "vr_hotspotd" / "devtools" / "device_files.py",
+    ROOT / "backend" / "vr_hotspotd" / "devtools" / "performance.py",
 )
 
 

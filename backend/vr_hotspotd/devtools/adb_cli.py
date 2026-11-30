@@ -45,6 +45,7 @@ _CAPTURE_FILENAME_RE = re.compile(r'filename="(headset-[A-Za-z0-9-]+\.(?:png|mp4
 ADB_LOGCAT_PATH = "/v1/devbridge/adb/logcat"
 ADB_LOGCAT_CRASHES_PATH = "/v1/devbridge/adb/logcat/crashes"
 ADB_LOGCAT_CLEAR_PATH = "/v1/devbridge/adb/logcat/clear"
+ADB_PERFORMANCE_PATH = "/v1/devbridge/adb/performance"
 _LOGCAT_MAX_LINES = 1000
 _LOGCAT_SINCE_RE = re.compile(r"^[0-9]{1,12}\.[0-9]{3}$")
 ADB_DEFAULT_PORT = 5555
@@ -776,6 +777,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     # --- end Developer Hub logcat ---
 
+    # --- Developer Hub performance (phase 6) ---
+    performance_parser = commands.add_parser(
+        "performance",
+        help="Read one indicative performance sample (CPU, memory, thermal, battery, refresh, FPS).",
+    )
+    _add_common_arguments(performance_parser)
+    performance_parser.set_defaults(timeout=60.0)
+    _add_serial_argument(performance_parser)
+    performance_parser.add_argument(
+        "--package",
+        type=_validated_package_argument,
+        metavar="PACKAGE",
+        help="Also report this running application's memory use.",
+    )
+    # --- end Developer Hub performance ---
+
     return parser
 
 
@@ -967,6 +984,19 @@ def _operation_request(
             (),
         )
     # --- end Developer Hub logcat ---
+    # --- Developer Hub performance (phase 6) ---
+    if operation == "performance":
+        query_values = {"serial": args.serial}
+        if args.package:
+            query_values["package"] = args.package
+        return (
+            ADB_PERFORMANCE_PATH + "?" + urlencode(query_values),
+            "GET",
+            "a performance sample",
+            None,
+            (),
+        )
+    # --- end Developer Hub performance ---
     raise ADBCLIError(f"unknown Developer Hub operation: {operation}")
 
 

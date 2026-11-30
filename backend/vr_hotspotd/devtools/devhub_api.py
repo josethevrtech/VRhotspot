@@ -107,6 +107,8 @@ _DEVHUB_ASSET_TYPES = {
     "/assets/devhub_logcat.js": "application/javascript; charset=utf-8",
     "/assets/devhub_files.css": "text/css; charset=utf-8",
     "/assets/devhub_files.js": "application/javascript; charset=utf-8",
+    "/assets/devhub_performance.css": "text/css; charset=utf-8",
+    "/assets/devhub_performance.js": "application/javascript; charset=utf-8",
 }
 
 _GET_OPERATIONS = {
@@ -116,6 +118,7 @@ _GET_OPERATIONS = {
     "/v1/devbridge/adb/package-details": "package_details",
     "/v1/devbridge/adb/history": "history",
     "/v1/devbridge/adb/logcat/crashes": "logcat_crashes",
+    "/v1/devbridge/adb/performance": "performance",
 }
 
 _POST_OPERATIONS = {
@@ -473,6 +476,8 @@ class DevHubAPIHandler(APIHandler):
             request = {"serial": qs.get("serial")}
         elif operation == "logcat_crashes":
             request = {"serial": qs.get("serial"), "lines": qs.get("lines")}
+        elif operation == "performance":
+            request = {"serial": qs.get("serial"), "package": qs.get("package") or None}
         self._respond_adb_operation(
             cid=cid,
             operation=operation or "",
