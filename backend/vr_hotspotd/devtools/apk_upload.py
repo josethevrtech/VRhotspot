@@ -126,6 +126,14 @@ def _public_result(
     return public
 
 
+def _record_history(public_result: Mapping[str, Any], *, apk_name: str) -> None:
+    from vr_hotspotd.devtools.app_details import APP_HISTORY
+
+    data = public_result.get("data")
+    package = data.get("deployment_package") if isinstance(data, Mapping) else None
+    APP_HISTORY.record(public_result, apk_name=apk_name, package=package)
+
+
 def handle_apk_upload(handler: Any, cid: str) -> None:
     """Stream one authenticated APK body to disk, install it, then remove it."""
 
@@ -221,6 +229,7 @@ def handle_apk_upload(handler: Any, cid: str) -> None:
             before_packages=before_packages,
             after_packages=after_packages,
         )
+        _record_history(public_result, apk_name=apk_name)
         result_code = str(public_result.get("result_code") or RESULT_FAILED)
         handler._respond(
             _RESULT_HTTP_STATUS.get(result_code, 500),

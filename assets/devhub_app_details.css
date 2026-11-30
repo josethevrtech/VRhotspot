@@ -1,0 +1,73 @@
+.devhub-app-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+}
+
+.devhub-app-details-grid[hidden],
+.devhub-app-permissions[hidden],
+.devhub-list-item[hidden] {
+  display: none;
+}
+
+.devhub-app-detail-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.devhub-app-detail-value {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.devhub-app-permissions summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.devhub-app-permission-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.devhub-app-permission-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.devhub-app-permission-state {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.devhub-app-permission-state[data-state="granted"] {
+  color: var(--text-main);
+}
+
+.devhub-app-history-item[data-success="false"] .devhub-list-meta {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Privacy Mode masks app identifiers in the activity list like the package list. */
+.devhub-privacy-active #devhubAppHistoryList .devhub-app-history-subject {
+  position: relative;
+  color: transparent !important;
+  user-select: none;
+}
+
+.devhub-privacy-active #devhubAppHistoryList .devhub-app-history-subject::after {
+  content: "App name hidden";
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--text-main);
+}

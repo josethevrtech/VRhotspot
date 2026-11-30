@@ -22,6 +22,7 @@ from vr_hotspotd.devtools.adb_operations import (
     execute_adb_operation,
 )
 from vr_hotspotd.devtools.apk_upload import APK_UPLOAD_PATH, handle_apk_upload
+from vr_hotspotd.devtools.app_details import APP_HISTORY
 from vr_hotspotd.devtools.device_overview import collect_device_overview
 from vr_hotspotd.devtools.platform_tools_manager import (
     RESULT_ARCHIVE_INVALID,
@@ -74,12 +75,16 @@ _DEVHUB_ASSET_TYPES = {
     "/assets/devhub_device_identity.js": "application/javascript; charset=utf-8",
     "/assets/devhub_connection_wizard.css": "text/css; charset=utf-8",
     "/assets/devhub_connection_wizard.js": "application/javascript; charset=utf-8",
+    "/assets/devhub_app_details.css": "text/css; charset=utf-8",
+    "/assets/devhub_app_details.js": "application/javascript; charset=utf-8",
 }
 
 _GET_OPERATIONS = {
     "/v1/devbridge/adb/version": "version",
     "/v1/devbridge/adb/devices": "devices",
     "/v1/devbridge/adb/packages": "packages",
+    "/v1/devbridge/adb/package-details": "package_details",
+    "/v1/devbridge/adb/history": "history",
 }
 
 _POST_OPERATIONS = {
@@ -250,6 +255,7 @@ class DevHubAPIHandler(APIHandler):
         warnings: Optional[list[str]] = None,
     ) -> None:
         result = execute_adb_operation(operation, request)
+        APP_HISTORY.record(result)
         result_code = str(result.get("result_code") or RESULT_FAILED)
         status = _RESULT_HTTP_STATUS.get(result_code, 500)
         self._respond(
@@ -383,6 +389,10 @@ class DevHubAPIHandler(APIHandler):
                 "serial": qs.get("serial"),
                 "third_party_only": self._qbool(qs, "third_party_only", True),
             }
+        elif operation == "package_details":
+            request = {"serial": qs.get("serial"), "package": qs.get("package")}
+        elif operation == "history":
+            request = {"serial": qs.get("serial")}
         self._respond_adb_operation(
             cid=cid,
             operation=operation or "",

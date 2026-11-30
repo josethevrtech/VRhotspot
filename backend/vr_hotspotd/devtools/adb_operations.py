@@ -529,6 +529,19 @@ def execute_adb_operation(
                 tools_status=tools_status,
                 runner=runner,
             )
+        if operation == "package_details":
+            from vr_hotspotd.devtools.app_details import adb_package_details
+
+            return adb_package_details(
+                payload.get("serial"),
+                payload.get("package"),
+                tools_status=tools_status,
+                runner=runner,
+            )
+        if operation == "history":
+            from vr_hotspotd.devtools.app_details import app_history_result
+
+            return app_history_result(payload.get("serial"))
         raise ADBOperationError(f"unsupported ADB operation: {operation}")
     except subprocess.TimeoutExpired:
         return {
