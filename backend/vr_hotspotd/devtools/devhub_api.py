@@ -92,6 +92,8 @@ _DEVHUB_ASSET_TYPES = {
     "/assets/devhub_app_details.js": "application/javascript; charset=utf-8",
     "/assets/devhub_capture.css": "text/css; charset=utf-8",
     "/assets/devhub_capture.js": "application/javascript; charset=utf-8",
+    "/assets/devhub_logcat.css": "text/css; charset=utf-8",
+    "/assets/devhub_logcat.js": "application/javascript; charset=utf-8",
 }
 
 _GET_OPERATIONS = {
