@@ -5,10 +5,9 @@ desktop tray app plus a locked Web Portal window for controlling the VR Hotspot
 daemon. This document covers installation, automatic pairing, tray behavior,
 authentication handling, and uninstall behavior in detail.
 
-The preservation, verification, logging, and `--flatpak-companion-only`
-recovery behavior below is part of the **unreleased reliability candidate**.
-The published v1.1.0-rc4 installer does not include these changes. Use the
-candidate checkout when testing these instructions.
+The preservation, verification, logging, automatic pairing, and
+`--flatpak-companion-only` recovery behavior below ships in **v1.1.0-rc5**.
+The older v1.1.0-rc4 installer does not include these changes.
 
 ## Installing the companion
 
